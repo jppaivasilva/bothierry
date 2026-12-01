@@ -292,7 +292,7 @@ Arquivo `.env` na raiz do projeto, **só na VM** (nunca no git). O PM2 o carrega
 | `ADMIN_USER` / `ADMIN_PASS` | login de **administrador** do painel (`ADMIN_USER` padrão: `root`). Sem `ADMIN_PASS`, ninguém entra como admin |
 | `BACKUP_RCLONE_REMOTE` | destino do `rclone` pra cópia do backup fora da VM (ex.: `gdrive:bothierry-backups`); sem ela, o backup fica só na VM |
 | `WA_WEB_VERSION` | (opcional) versão do WhatsApp Web que o bot anuncia: normalmente o bot **busca a atual sozinho**; `2.3000.NNNNNNNNNN` fixa uma versão e `embutida` volta a usar a do Baileys |
-| `LIGHT_BILL_JID` | (opcional) número ou JID de quem leva o lembrete da conta de luz; sem ela, o bot acha o Daniel Guimarães pelo nome no histórico do grupo |
+| `LIGHT_BILL_JID` | número (ex.: `5513999999999`) ou JID de quem leva o lembrete da conta de luz; o bot acha o participante do grupo com esse número (funciona em grupo com LID). Sem ela, procura o Daniel Guimarães pelo nome no histórico do grupo |
 | `DASHBOARD_HOST` | `127.0.0.1` faz o painel responder só localmente (acesso de fora só pelo túnel) |
 | `AI_MONTHLY_BUDGET_USD` | teto mensal de gasto com IA (padrão `10`; `0` desliga). Passou, a IA pausa até o dia 1º |
 | `TAVILY_API_KEY` | busca na web e leitura de links (opcional) |

@@ -7,10 +7,26 @@ import { photoToDataUri } from '../birthdayCard.js';
 import { getBirthdayPhotoBuffer } from './birthdayFlow.js';
 import { LIGHT_BILL_NAME, daysLeftInMonth, normalizeTargetJid, buildLightBillCaption } from '../lightBill.js';
 
+const digitsOf = (jid) => String(jid ?? '').split('@')[0].split(':')[0];
+
 // JID do Daniel: LIGHT_BILL_JID no .env vence; senao, procura pelo nome entre
 // quem ja mandou mensagem no grupo (so aceita se bater com uma pessoa so).
-function resolveTargetJid(groupJid) {
-  return normalizeTargetJid(process.env.LIGHT_BILL_JID) || findSenderJidByName(groupJid, LIGHT_BILL_NAME);
+// Com numero de telefone, confere nos participantes do grupo: em grupo que usa
+// LID o WhatsApp so marca de verdade pelo id do participante, nao pelo numero.
+async function resolveTargetJid(sock, groupJid) {
+  const configured = normalizeTargetJid(process.env.LIGHT_BILL_JID);
+  if (configured) {
+    try {
+      const wanted = digitsOf(configured);
+      const { participants = [] } = await sock.groupMetadata(groupJid);
+      const match = participants.find((p) => [p.id, p.jid, p.phoneNumber, p.lid].some((j) => j && digitsOf(j) === wanted));
+      if (match?.id) return match.id;
+    } catch (err) {
+      console.error('[conta de luz] Erro ao conferir LIGHT_BILL_JID nos participantes do grupo:', err);
+    }
+    return configured;
+  }
+  return findSenderJidByName(groupJid, LIGHT_BILL_NAME);
 }
 
 export async function sendLightBillReminder(sock, { groupJid = null } = {}) {
@@ -18,7 +34,7 @@ export async function sendLightBillReminder(sock, { groupJid = null } = {}) {
   if (!target) return;
   const { date } = getBrasiliaNow();
   const daysLeft = daysLeftInMonth(date);
-  const jid = resolveTargetJid(target);
+  const jid = await resolveTargetJid(sock, target);
   if (!jid) console.error(`[conta de luz] Nao achei o JID de "${LIGHT_BILL_NAME}" no grupo; mandando sem marcar (defina LIGHT_BILL_JID no .env).`);
   const mention = jid ? `@${jid.split('@')[0]}` : 'Daniel';
   const caption = buildLightBillCaption(mention, daysLeft, Number(date.slice(8, 10)));
