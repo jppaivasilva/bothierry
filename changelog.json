@@ -447,6 +447,6 @@
  {
   "pr": 93,
   "titulo": "Lembrete da conta de luz do Daniel",
-  "resumo": "Do dia 27 ao fim de todo mês, às 10h, o bot manda no grupo um cartão do Bothierry de tesoura na mão tentando cortar a luz do Daniel Guimarães, marcando ele, com a contagem de dias que faltam. !testarluz manda o lembrete na hora, só no grupo onde for digitado."
+  "resumo": "Do dia 27 ao fim de todo mês, às 10h, o bot manda no grupo um cartão do Bothierry de tesoura na mão tentando cortar a luz do Daniel Guimarães, marcando ele, com a contagem de dias que faltam, e cobra o pagamento também no privado dele. !testarluz manda o lembrete na hora, só no grupo onde for digitado (!testarluz privado manda o privado pra quem digitou)."
  }
 ]

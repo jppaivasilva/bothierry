@@ -45,3 +45,14 @@ export function buildLightBillCaption(mention, daysLeft, day = 27) {
         : `⚡ ${mention}, faltam *${daysLeft} dias* pro mês acabar. Não esquece da conta de luz!`;
   return `${head}\n\n${LINES[day % LINES.length]}`;
 }
+
+/** Mensagem do privado (cobranca direta, sem marcacao). */
+export function buildLightBillPrivateText(daysLeft, day = 27) {
+  const when = daysLeft <= 0 ? '*hoje* é o último dia do mês' : daysLeft === 1 ? 'falta *1 dia* pro mês acabar' : `faltam *${daysLeft} dias* pro mês acabar`;
+  return (
+    `Oi, Daniel! Aqui é o Bothierry 🤖⚡\n\n` +
+    `Passando no privado pra cobrar: ${when} e a *conta de luz* precisa ser paga.\n\n` +
+    `${LINES[(day + 1) % LINES.length]}\n\n` +
+    (daysLeft > 0 ? 'Se já pagou, ignora (mas eu volto amanhã até o mês virar 😉).' : 'Se já pagou, ignora. Mês que vem tem mais 😉')
+  );
+}

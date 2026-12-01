@@ -248,7 +248,7 @@ Todas dentro do processo do bot (`node-cron`, fuso `America/Sao_Paulo`, tolerân
 | 09:00 | aviso de aniversariantes (**cartão em imagem** com a foto; texto se falhar) + renomeia o grupo; o cartão também vira **status do grupo** |
 | 18:00 (seg–sex) | ranking do expediente (08h–18h), seguido do **cartão da nuvem de palavras do dia** (pula se o dia teve menos de 5 palavras diferentes) |
 | 18:05 (sexta) | ranking semanal |
-| 10:00 (do dia 27 ao fim do mês) | **lembrete da conta de luz** do Daniel Guimarães: cartão do Bothierry tentando cortar a luz dele, marcando ele (JID achado pelo nome no histórico do grupo, ou `LIGHT_BILL_JID`); se o cartão falhar, vai só o texto |
+| 10:00 (do dia 27 ao fim do mês) | **lembrete da conta de luz** do Daniel Guimarães: cartão do Bothierry tentando cortar a luz dele, marcando ele (JID achado pelo nome no histórico do grupo, ou `LIGHT_BILL_JID`), e logo depois o mesmo cartão com uma **cobrança no privado** dele; se o cartão falhar, vai só o texto |
 | 00:00 de 19/11/2026 (uma vez) | **cartão da estreia do GTA VI** marcando todo o grupo (`mentionAll`); se o bot estava fora do ar, manda ao reconectar até o meio-dia |
 | 21:00 (domingo) | **resumo semanal** — cartão grande com os últimos 7 dias (campeão, top 5, total vs. semana anterior, horário de pico, links, áudio mais usado) |
 
@@ -370,7 +370,7 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 | `!testarnoticias` *(oculto)* | manda uma notícia de games agora só no grupo onde for digitado e, se não mandar, diz o motivo e quais fontes responderam |
 | `!testarestreia` *(oculto)* | manda o cartão da estreia só no grupo onde for digitado (sem marcar todo mundo) |
 | `!testarnuvem` *(oculto)* | manda o cartão da nuvem de palavras de hoje só no grupo onde for digitado |
-| `!testarluz` *(oculto)* | manda o lembrete da conta de luz (cartão + marcação do Daniel) só no grupo onde for digitado |
+| `!testarluz` *(oculto)* | manda o lembrete da conta de luz (cartão + marcação do Daniel) só no grupo onde for digitado, sem o privado; `!testarluz privado` manda também a mensagem do privado, mas pra quem digitou |
 | `!resumosemanal` *(oculto)* | manda o resumo semanal (cartão) só no grupo onde for digitado |
 | `!testaraniversario [nome]` *(oculto)* | manda o cartão de aniversário só no grupo onde for digitado (do nome informado, ou do próximo aniversariante) |
 
