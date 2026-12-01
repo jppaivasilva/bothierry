@@ -438,5 +438,10 @@
   "pr": 91,
   "titulo": "README: seção completa do backup",
   "resumo": "O README ganhou a seção Backup e restauração: fluxograma no mesmo estilo do infográfico, as três camadas no Google Drive (diário de 15 dias, mensal e histórico de mensagens permanentes), o que entra e o que fica de fora, o passo a passo para ligar o Drive, como conferir que funciona, três cenários de restauração (um arquivo, o histórico, a VM inteira) e os cuidados de segurança. Os parágrafos soltos de Problemas comuns viraram um ponteiro."
+ },
+ {
+  "pr": 92,
+  "titulo": "Corrige queda de conexão (erro 405): versão do WhatsApp Web atual",
+  "resumo": "O bot ficou desconectado porque o WhatsApp passou a recusar (erro 405) a versão do WhatsApp Web embutida no Baileys, que estava 13 milhões de revisões atrasada. Agora o bot busca a versão atual no próprio WhatsApp Web ao conectar (com cache de 30 min e fallback pra embutida se a busca falhar) e a usa no socket. O log de queda passou a mostrar o código e o motivo (\"codigo 405: versao do WhatsApp Web recusada\"). Opcional: WA_WEB_VERSION no .env fixa a versão ou volta pra embutida."
  }
 ]
