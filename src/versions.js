@@ -33,6 +33,12 @@ function repoUrl() {
   }
 }
 
+/** Numero do PR no assunto do commit: "Merge pull request #N from ..." (merge) ou "Titulo (#N)" (squash). */
+export function prNumber(subject) {
+  const m = subject.match(/^Merge pull request #(\d+)\b/) || subject.match(/\(#(\d+)\)\s*$/);
+  return m ? Number(m[1]) : null;
+}
+
 /** { repoUrl, items: [{ pr, titulo, resumo, date (ISO), hash, link, live }] } — mais novo primeiro. */
 export function getVersionHistory() {
   if (cache.value && Date.now() - cache.at < CACHE_MS) return cache.value;
@@ -40,19 +46,23 @@ export function getVersionHistory() {
   const url = repoUrl();
   let items = [];
   try {
-    const log = git('log', '--merges', '--first-parent', '--format=%h%x1f%aI%x1f%s%x1f%b%x1e');
+    // Sem --merges: PRs entram tanto por merge commit ("Merge pull request #N ...")
+    // quanto por squash ("Titulo (#N)"), e o squash nao gera commit de merge.
+    const log = git('log', '--first-parent', '--format=%h%x1f%aI%x1f%s%x1f%b%x1e');
     items = log
       .split('\x1e')
       .map((r) => r.trim())
       .filter(Boolean)
       .map((record) => {
         const [hash, date, subject, body] = record.split('\x1f');
-        const pr = Number((subject.match(/pull request #(\d+)/) || [])[1]);
+        const pr = prNumber(subject);
         if (!pr) return null;
         const entry = changelog.get(pr);
+        const isMerge = /^Merge pull request #/.test(subject);
+        const fallback = isMerge ? (body || subject).split('\n')[0] : subject.replace(/\s*\(#\d+\)\s*$/, '');
         return {
           pr,
-          titulo: entry?.titulo || (body || subject).split('\n')[0],
+          titulo: entry?.titulo || fallback,
           resumo: entry?.resumo || null,
           date,
           hash,

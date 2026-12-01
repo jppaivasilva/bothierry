@@ -425,6 +425,16 @@
   "resumo": "Os fluxogramas do README (caminho de uma mensagem, login no painel, deploy automático, agente de IA e fila de envio) foram refeitos como imagens no mesmo visual do infográfico da infraestrutura: fundo verde-escuro, caixas arredondadas, setas menta, decisões em amarelo e falhas em vermelho. Os fontes e o gerador ficam em docs/fontes para refazer quando algo mudar."
  },
  {
+  "pr": 87,
+  "titulo": "Licença MIT",
+  "resumo": "O projeto passa a ter a licença MIT (arquivo LICENSE)."
+ },
+ {
+  "pr": 88,
+  "titulo": "Guia de contribuição",
+  "resumo": "Novo CONTRIBUTING.md com o passo a passo para propor mudanças no bot."
+ },
+ {
   "pr": 89,
   "titulo": "Backup no Google Drive ativado",
   "resumo": "A cópia noturna do backup agora também vai pro Google Drive (rclone, escopo drive.file, pasta bothierry-backups; 15 dias lá, 7 na VM). O README ganhou o passo a passo de configuração, a variável BACKUP_RCLONE_REMOTE e a restauração, e o infográfico da infraestrutura mostra o Drive como serviço externo e o backup como ativo. O gerador do infográfico passou a ficar em docs/fontes."
@@ -448,5 +458,10 @@
   "pr": 93,
   "titulo": "Lembrete da conta de luz do Daniel",
   "resumo": "Do dia 27 ao fim de todo mês, às 10h, o bot manda no grupo um cartão do Bothierry de tesoura na mão tentando cortar a luz do Daniel Guimarães, marcando ele, com a contagem de dias que faltam, e cobra o pagamento também no privado dele. !testarluz manda o lembrete na hora, só no grupo onde for digitado (!testarluz privado manda o privado pra quem digitou)."
+ },
+ {
+  "pr": 94,
+  "titulo": "Aba Versões completa de novo",
+  "resumo": "A aba Versões volta a mostrar todos os PRs, inclusive os mergeados por squash (parou no #88)."
  }
 ]
