@@ -289,6 +289,7 @@ Arquivo `.env` na raiz do projeto, **só na VM** (nunca no git). O PM2 o carrega
 | `DASHBOARD_USER` / `DASHBOARD_PASS` | login comum do painel (perfil **viewer**). Se `DASHBOARD_PASS` ficar vazia, o painel fica **aberto sem login** |
 | `ADMIN_USER` / `ADMIN_PASS` | login de **administrador** do painel (`ADMIN_USER` padrão: `root`). Sem `ADMIN_PASS`, ninguém entra como admin |
 | `BACKUP_RCLONE_REMOTE` | destino do `rclone` pra cópia do backup fora da VM (ex.: `gdrive:bothierry-backups`); sem ela, o backup fica só na VM |
+| `WA_WEB_VERSION` | (opcional) versão do WhatsApp Web que o bot anuncia: normalmente o bot **busca a atual sozinho**; `2.3000.NNNNNNNNNN` fixa uma versão e `embutida` volta a usar a do Baileys |
 | `DASHBOARD_HOST` | `127.0.0.1` faz o painel responder só localmente (acesso de fora só pelo túnel) |
 | `AI_MONTHLY_BUDGET_USD` | teto mensal de gasto com IA (padrão `10`; `0` desliga). Passou, a IA pausa até o dia 1º |
 | `TAVILY_API_KEY` | busca na web e leitura de links (opcional) |
@@ -531,6 +532,7 @@ rclone copy gdrive:bothierry-backups/historico/archive ~/bothierry/archive
 
 ### Problemas comuns
 
+- **Conexão caindo e não voltando — veja o código no log** (`Conexao fechada (codigo NNN: motivo)`; também em *Sistema → Eventos de conexão*). **405** = o WhatsApp recusou a *versão do WhatsApp Web* que o Baileys anuncia (a embutida na biblioteca fica velha; o bot passou a buscar a atual sozinho em `src/bot/waVersion.js`, e `WA_WEB_VERSION` no `.env` fixa uma versão se precisar). **440** = outra instância ou aparelho usando a mesma sessão. **401** = sessão deslogada (QR novo no painel). **428/408/503** = rede ou lado do WhatsApp. **515** = reinício pedido.
 - **Conexão caindo toda hora (loop de "Conexão fechada", código 440):** quase sempre são **duas instâncias do bot** usando a mesma sessão do WhatsApp (ex.: um processo esquecido no PC). Confirme com `pm2 list` e feche as outras.
 - **Painel só pelo túnel (HTTPS):** com `DASHBOARD_HOST=127.0.0.1` no `.env` o painel só responde à própria VM, e o único caminho de fora passa a ser o túnel do Cloudflare (`https://painel.bothierry.com.br`). Antes de ligar, confirme que o túnel aponta pra `http://localhost:4321`; depois, feche também a porta 4321 no firewall da Oracle (Security List).
 - **Checagem antes do deploy (CI):** o GitHub roda `npm run check` (ESLint: variável indefinida, chave repetida…) e `npm test` (testes em `test/`) em todo PR e push na `main` (`.github/workflows/ci.yml`). Rode os dois localmente antes de abrir PR.

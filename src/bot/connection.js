@@ -17,6 +17,7 @@ import { sendScheduledMessages } from './dailyMessages.js';
 import { registerMessageHandler } from './messageHandler.js';
 import { installReliableSend, setLiveSocketProbe } from './reliableSend.js';
 import { aiQueue } from './aiJobs.js';
+import { resolveWaVersion, closeReason } from './waVersion.js';
 import { recordParticipantsUpdate } from './groupEvents.js';
 
 // Estado da conexao com o WhatsApp, lido pela rota publica /health (monitor externo de queda).
@@ -56,10 +57,20 @@ function archiveLoggedOutSession() {
 // Todo envio do bot usa o socket que estiver CONECTADO na hora (e espera reconectar se nao houver nenhum).
 setLiveSocketProbe(() => (waState.connected ? botState.sock : null));
 
+let lastWaVersionLog = null; // so loga a versao quando ela muda (nao a cada tentativa de reconexao)
+
 export async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth_info');
 
+  // Versao do WhatsApp Web: a embutida no Baileys fica velha e o WhatsApp a recusa (codigo 405) — veja waVersion.js.
+  const wa = await resolveWaVersion();
+  if (wa.source !== lastWaVersionLog) {
+    lastWaVersionLog = wa.source;
+    console.log(`WhatsApp Web versao ${wa.version ? wa.version.join('.') : 'embutida no Baileys'} (${wa.source})`);
+  }
+
   const sock = makeWASocket({
+    ...(wa.version ? { version: wa.version } : {}),
     auth: state,
     logger: pino({ level: 'silent' }),
     connectTimeoutMs: 20000,
@@ -92,7 +103,7 @@ export async function startBot() {
       setWaState(false, !shouldReconnect);
       if (shouldReconnect) {
         const delay = reconnectDelayMs;
-        console.log(`Conexao fechada. Reconectando em ${Math.round(delay / 1000)}s...`);
+        console.log(`Conexao fechada (${closeReason(statusCode)}). Reconectando em ${Math.round(delay / 1000)}s...`);
         recordConnectionEvent('disconnected', { statusCode, willReconnect: true, nextDelayMs: delay });
         reconnectDelayMs = Math.min(reconnectDelayMs * 2, RECONNECT_MAX_DELAY_MS);
         setTimeout(startBot, delay);
