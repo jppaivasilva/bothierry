@@ -145,6 +145,7 @@ Tudo em `src/` (JavaScript, módulos ES):
 | `events.js` | Eventos e presença (`events.json`) |
 | `birthdays.js` | Aniversariantes e controle de renomear o grupo |
 | `groupPhotoBackup.js` | Guarda (só na VM) a foto do grupo de antes do cartão de aniversário, pra devolver depois |
+| `lightBill.js` · `lightBillCard.js` · `bot/lightBillFlow.js` | **Lembrete da conta de luz** (dias 27 a 31, 10h): texto, contagem de dias e o cartão do Bothierry de tesoura na mão cortando o fio da luz do Daniel |
 | `birthdayCard.js` | Desenha o **cartão de aniversário** (estilo "festa escura", foto + confete) em SVG → PNG. No aviso automático das 9h, o mesmo cartão também vira a **foto do grupo** (cartão inteiro sobre uma versão borrada dele; o `!testaraniversario` não mexe na foto). A foto de antes fica guardada na VM (`group_photo_backups/`) e **volta à meia-noite seguinte**, junto com o nome do grupo — a menos que alguém tenha trocado a foto nesse meio tempo |
 | `birthdayPhotos.js` | Fotos enviadas na mão pelo painel (admin): por **membro** (tocar na foto na aba Membros) e as antigas por nome de aniversariante (só leitura) — ficam só na VM |
 | `extraMembers.js` | Pessoas **adicionadas na mão** à lista de membros (quem faz aniversário mas não está no grupo, ex.: Vini) + a lista completa de membros usada pelo painel e pelos aniversários |
@@ -247,6 +248,7 @@ Todas dentro do processo do bot (`node-cron`, fuso `America/Sao_Paulo`, tolerân
 | 09:00 | aviso de aniversariantes (**cartão em imagem** com a foto; texto se falhar) + renomeia o grupo; o cartão também vira **status do grupo** |
 | 18:00 (seg–sex) | ranking do expediente (08h–18h), seguido do **cartão da nuvem de palavras do dia** (pula se o dia teve menos de 5 palavras diferentes) |
 | 18:05 (sexta) | ranking semanal |
+| 10:00 (do dia 27 ao fim do mês) | **lembrete da conta de luz** do Daniel Guimarães: cartão do Bothierry tentando cortar a luz dele, marcando ele (JID achado pelo nome no histórico do grupo, ou `LIGHT_BILL_JID`), e logo depois o mesmo cartão com uma **cobrança no privado** dele; se o cartão falhar, vai só o texto |
 | 00:00 de 19/11/2026 (uma vez) | **cartão da estreia do GTA VI** marcando todo o grupo (`mentionAll`); se o bot estava fora do ar, manda ao reconectar até o meio-dia |
 | 21:00 (domingo) | **resumo semanal** — cartão grande com os últimos 7 dias (campeão, top 5, total vs. semana anterior, horário de pico, links, áudio mais usado) |
 
@@ -290,6 +292,7 @@ Arquivo `.env` na raiz do projeto, **só na VM** (nunca no git). O PM2 o carrega
 | `ADMIN_USER` / `ADMIN_PASS` | login de **administrador** do painel (`ADMIN_USER` padrão: `root`). Sem `ADMIN_PASS`, ninguém entra como admin |
 | `BACKUP_RCLONE_REMOTE` | destino do `rclone` pra cópia do backup fora da VM (ex.: `gdrive:bothierry-backups`); sem ela, o backup fica só na VM |
 | `WA_WEB_VERSION` | (opcional) versão do WhatsApp Web que o bot anuncia: normalmente o bot **busca a atual sozinho**; `2.3000.NNNNNNNNNN` fixa uma versão e `embutida` volta a usar a do Baileys |
+| `LIGHT_BILL_JID` | número (ex.: `5513999999999`) ou JID de quem leva o lembrete da conta de luz; o bot acha o participante do grupo com esse número (funciona em grupo com LID). Sem ela, procura o Daniel Guimarães pelo nome no histórico do grupo |
 | `DASHBOARD_HOST` | `127.0.0.1` faz o painel responder só localmente (acesso de fora só pelo túnel) |
 | `AI_MONTHLY_BUDGET_USD` | teto mensal de gasto com IA (padrão `10`; `0` desliga). Passou, a IA pausa até o dia 1º |
 | `TAVILY_API_KEY` | busca na web e leitura de links (opcional) |
@@ -367,6 +370,7 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 | `!testarnoticias` *(oculto)* | manda uma notícia de games agora só no grupo onde for digitado e, se não mandar, diz o motivo e quais fontes responderam |
 | `!testarestreia` *(oculto)* | manda o cartão da estreia só no grupo onde for digitado (sem marcar todo mundo) |
 | `!testarnuvem` *(oculto)* | manda o cartão da nuvem de palavras de hoje só no grupo onde for digitado |
+| `!testarluz` *(oculto)* | manda o lembrete da conta de luz (cartão + marcação do Daniel) só no grupo onde for digitado, sem o privado; `!testarluz privado` manda também a mensagem do privado, mas pra quem digitou |
 | `!resumosemanal` *(oculto)* | manda o resumo semanal (cartão) só no grupo onde for digitado |
 | `!testaraniversario [nome]` *(oculto)* | manda o cartão de aniversário só no grupo onde for digitado (do nome informado, ou do próximo aniversariante) |
 
