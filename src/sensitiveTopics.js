@@ -1,0 +1,54 @@
+// Topicos sensiveis do grupo: !topicos lista, !add <palavra> cadastra.
+// Ficam so na VM (topicos_sensiveis.json, fora do git, entra no backup). Se o
+// arquivo ainda nao existe, comeca com a lista inicial abaixo.
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_FILE = path.join(__dirname, '..', 'topicos_sensiveis.json');
+
+export const INITIAL_TOPICS = ['Memória', 'Ar-condicionado', 'Mouse Pad', 'Garrafa Pet'];
+export const MAX_TOPIC_LENGTH = 60;
+
+/** Chave de comparacao: sem acento, minusculo, espacos/hifens normalizados ("ar condicionado" = "Ar-condicionado"). */
+export function topicKey(text) {
+  return String(text ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[\s\-_]+/g, ' ')
+    .trim();
+}
+
+/** [{ topico, por, em }] — por = nome de quem cadastrou (null nos iniciais). */
+export function loadTopics(file = DEFAULT_FILE) {
+  try {
+    const list = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    if (Array.isArray(list)) return list.filter((t) => t && typeof t.topico === 'string' && t.topico.trim());
+  } catch {
+    // arquivo ainda nao existe (ou quebrou): comeca com a lista inicial
+  }
+  const initial = INITIAL_TOPICS.map((topico) => ({ topico, por: null, em: null }));
+  saveTopics(initial, file);
+  return initial;
+}
+
+function saveTopics(list, file) {
+  fs.writeFileSync(file, JSON.stringify(list, null, 2) + '\n');
+}
+
+/** Retorna { ok: true, topic } ou { ok: false, error, existing? }. */
+export function addTopic(rawText, { by = null, now = new Date(), file = DEFAULT_FILE } = {}) {
+  const topico = String(rawText ?? '').trim().replace(/\s+/g, ' ');
+  if (!topico) return { ok: false, error: 'vazio' };
+  if (topico.length > MAX_TOPIC_LENGTH) return { ok: false, error: 'longo' };
+  const list = loadTopics(file);
+  const key = topicKey(topico);
+  const existing = list.find((t) => topicKey(t.topico) === key);
+  if (existing) return { ok: false, error: 'repetido', existing: existing.topico };
+  const topic = { topico, por: by || null, em: now.toISOString() };
+  list.push(topic);
+  saveTopics(list, file);
+  return { ok: true, topic };
+}

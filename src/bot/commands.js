@@ -11,6 +11,7 @@ import { commandAudios, commandSalvarAudio } from './audioCommands.js';
 import { commandMemoria, commandEsquecer, commandInsultos } from './memoryCommands.js';
 import { commandLembretes, commandCancelarLembrete } from './reminderFlow.js';
 import { commandStatusGrupo } from './statusCommands.js';
+import { commandTopicos, commandAdd } from './topicCommands.js';
 
 // Reconhece tanto "!comando" quanto "/comando" como prefixo de comando.
 export function parseCommand(text) {
@@ -37,6 +38,8 @@ export const COMMAND_CATEGORIES = [
       { name: 'wrapped', description: 'seu Bothierry Wrapped do ano (use "!wrapped grupo" pro do grupo)' },
       { name: 'regras', description: 'lista as regras do grupo' },
       { name: 'regulamento', description: 'mostra o manifesto oficial do grupo' },
+      { name: 'topicos', description: 'lista os tópicos sensíveis do grupo' },
+      { name: 'add', description: 'cadastra um tópico sensível — !add palavra' },
     ],
   },
   {
@@ -126,4 +129,6 @@ export const commands = {
   insultos: commandInsultos,
   memoria: commandMemoria,
   esquecer: commandEsquecer,
+  topicos: commandTopicos,
+  add: commandAdd,
 };

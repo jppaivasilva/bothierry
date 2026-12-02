@@ -463,5 +463,10 @@
   "pr": 94,
   "titulo": "Aba Versões completa de novo",
   "resumo": "A aba Versões volta a mostrar todos os PRs, inclusive os mergeados por squash (parou no #88)."
+ },
+ {
+  "pr": 95,
+  "titulo": "Tópicos sensíveis (!topicos e !add)",
+  "resumo": "!topicos lista os tópicos sensíveis do grupo e !add palavra cadastra um novo (sem repetir, ignorando acento e maiúscula). A lista começa com Memória, Ar-condicionado, Mouse Pad e Garrafa Pet."
  }
 ]
