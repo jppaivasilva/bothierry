@@ -53,6 +53,36 @@ export function addTopic(rawText, { by = null, now = new Date(), file = DEFAULT_
   return { ok: true, topic };
 }
 
+/**
+ * Troca o texto do topico numero n (1 = primeiro, como no !topicos).
+ * Retorna { ok: true, before, topic } ou { ok: false, error, existing? }.
+ */
+export function editTopic(n, rawText, { by = null, now = new Date(), file = DEFAULT_FILE } = {}) {
+  const topico = String(rawText ?? '').trim().replace(/\s+/g, ' ');
+  const list = loadTopics(file);
+  const idx = Number(n) - 1;
+  if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return { ok: false, error: 'numero' };
+  if (!topico) return { ok: false, error: 'vazio' };
+  if (topico.length > MAX_TOPIC_LENGTH) return { ok: false, error: 'longo' };
+  const key = topicKey(topico);
+  const existing = list.find((t, i) => i !== idx && topicKey(t.topico) === key);
+  if (existing) return { ok: false, error: 'repetido', existing: existing.topico };
+  const before = list[idx].topico;
+  list[idx] = { topico, por: by || null, em: now.toISOString() };
+  saveTopics(list, file);
+  return { ok: true, before, topic: list[idx] };
+}
+
+/** Remove o topico numero n. Retorna { ok: true, removed } ou { ok: false, error: 'numero' }. */
+export function removeTopic(n, { file = DEFAULT_FILE } = {}) {
+  const list = loadTopics(file);
+  const idx = Number(n) - 1;
+  if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return { ok: false, error: 'numero' };
+  const [removed] = list.splice(idx, 1);
+  saveTopics(list, file);
+  return { ok: true, removed };
+}
+
 export const SENSITIVE_WARNING = '⚠️ Tópico sensível, amigo. Melhor parar.';
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

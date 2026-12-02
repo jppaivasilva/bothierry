@@ -473,5 +473,10 @@
   "pr": 96,
   "titulo": "Aviso de tópico sensível",
   "resumo": "Quando alguém cita na mensagem um dos tópicos do !topicos, o bot responde citando a mensagem: \"⚠️ Tópico sensível, amigo. Melhor parar.\""
+ },
+ {
+  "pr": 97,
+  "titulo": "Editar e remover tópicos sensíveis",
+  "resumo": "!editartopico 5 texto troca um tópico da lista pelo número e !removertopico 5 tira ele. O bot não se auto-avisa mais quando a mensagem dele cita um tópico (ex.: o lembrete da conta de luz)."
  }
 ]
