@@ -22,7 +22,7 @@ const DATA_PATHS = [
   'member_photos', 'extra_members.json', 'events.json', 'audios', 'regras', 'avatarbot', 'avatars',
   'apelidos.txt', 'regulamento.txt', 'megasena.txt', 'scheduled_messages.json', 'audio_usage.json',
   'openai_usage.jsonl', 'agent_memory.json', 'reminders.json', 'bot_actions.jsonl', 'insult_history.json', 'news_sent.json', 'estreia_state.json', 'group_photo_backup.json', 'group_photo_backups',
-  'avatar_state.json', 'insultos_state.json', 'eleicoes_state.json', 'news_state.json', 'metrics.jsonl',
+  'avatar_state.json', 'insultos_state.json', 'eleicoes_state.json', 'news_state.json', 'metrics.jsonl', 'topicos_sensiveis.json',
 ];
 
 const todayStamp = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
