@@ -59,3 +59,29 @@ test('aviso: ignora palavra dentro de outra, comandos e texto vazio', async () =
   assert.equal(findSensitiveTopic('!memoria', topics), null);
   assert.equal(findSensitiveTopic('', topics), null);
 });
+
+test('!editartopico troca pelo numero; !removertopico tira', async () => {
+  const { editTopic, removeTopic } = await import('../src/sensitiveTopics.js');
+  const file = tmpFile();
+  addTopic('Teclado', { file });
+  addTopic('Cadeira', { file });
+  const r = editTopic(5, 'conta de luz', { by: 'JP', file });
+  assert.equal(r.ok, true);
+  assert.equal(r.before, 'Teclado');
+  assert.equal(editTopic(6, 'pc com problema', { file }).ok, true);
+  assert.deepEqual(loadTopics(file).map((t) => t.topico), [...INITIAL_TOPICS, 'conta de luz', 'pc com problema']);
+  assert.equal(editTopic(9, 'x', { file }).error, 'numero');
+  assert.equal(editTopic(5, 'memoria', { file }).error, 'repetido');
+  assert.equal(editTopic(5, 'Conta de Luz', { file }).ok, true, 'pode trocar so a caixa do proprio topico');
+  assert.equal(removeTopic(0, { file }).error, 'numero');
+  assert.equal(removeTopic(6, { file }).removed.topico, 'pc com problema');
+  assert.equal(loadTopics(file).length, 5);
+});
+
+test('aviso: conta de luz e pc com problema', async () => {
+  const { findSensitiveTopic } = await import('../src/sensitiveTopics.js');
+  const topics = [{ topico: 'conta de luz' }, { topico: 'pc com problema' }];
+  assert.equal(findSensitiveTopic('Daniel pagou a conta de luz?', topics), 'conta de luz');
+  assert.equal(findSensitiveTopic('meu PC com problema de novo', topics), 'pc com problema');
+  assert.equal(findSensitiveTopic('a conta do bar', topics), null);
+});

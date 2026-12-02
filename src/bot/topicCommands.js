@@ -1,5 +1,5 @@
 // !topicos (lista os topicos sensiveis) e !add <palavra> (cadastra um novo).
-import { loadTopics, addTopic, MAX_TOPIC_LENGTH } from '../sensitiveTopics.js';
+import { loadTopics, addTopic, editTopic, removeTopic, MAX_TOPIC_LENGTH } from '../sensitiveTopics.js';
 import { formatDisplayName } from '../displayNames.js';
 
 export async function commandTopicos({ sock, groupJid }) {
@@ -22,4 +22,27 @@ export async function commandAdd({ sock, groupJid, senderName, args }) {
     repetido: `*${result.existing}* já está na lista de tópicos sensíveis 🤐`,
   }[result.error];
   return sock.sendMessage(groupJid, { text });
+}
+
+export async function commandEditarTopico({ sock, groupJid, senderName, args }) {
+  const m = args.trim().match(/^#?(\d+)\s+([\s\S]+)$/);
+  if (!m) return sock.sendMessage(groupJid, { text: 'Use: *!editartopico 5 conta de luz* (o número que aparece no !topicos) 🤐' });
+  const by = formatDisplayName(senderName || '') || null;
+  const result = editTopic(Number(m[1]), m[2], { by });
+  if (result.ok) return sock.sendMessage(groupJid, { text: `🤐 Tópico ${m[1]} trocado: ~${result.before}~ → *${result.topic.topico}*` });
+  const text = {
+    numero: `Não tem tópico número ${m[1]} — manda *!topicos* pra ver a lista 🤔`,
+    vazio: 'Use: *!editartopico 5 conta de luz* 🤐',
+    longo: `Tópico muito grande, máximo de ${MAX_TOPIC_LENGTH} letras 🤏`,
+    repetido: `*${result.existing}* já está na lista de tópicos sensíveis 🤐`,
+  }[result.error];
+  return sock.sendMessage(groupJid, { text });
+}
+
+export async function commandRemoverTopico({ sock, groupJid, args }) {
+  const n = Number(args.trim().replace('#', ''));
+  if (!args.trim() || !Number.isInteger(n)) return sock.sendMessage(groupJid, { text: 'Use: *!removertopico 5* (o número que aparece no !topicos) 🤐' });
+  const result = removeTopic(n);
+  if (!result.ok) return sock.sendMessage(groupJid, { text: `Não tem tópico número ${n} — manda *!topicos* pra ver a lista 🤔` });
+  return sock.sendMessage(groupJid, { text: `🗑️ *${result.removed.topico}* saiu da lista de tópicos sensíveis.` });
 }

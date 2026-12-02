@@ -165,8 +165,10 @@ sock.ev.on('messages.upsert', async ({ messages, type }) => {
       }
 
       // Topico sensivel (lista do !topicos): responde citando a mensagem pra pessoa parar.
+      // Mensagens da propria conta do bot ficam de fora: o lembrete da conta de luz, por
+      // exemplo, fala em "conta de luz" e o bot nao pode se auto-avisar.
       try {
-        const topic = findSensitiveTopic(botText, loadTopics());
+        const topic = msg.key.fromMe ? null : findSensitiveTopic(botText, loadTopics());
         if (topic) {
           debugLog(`[debug] topico sensivel "${topic}" citado por ${senderName}`);
           const sent = await sock.sendMessage(groupJid, { text: SENSITIVE_WARNING }, { quoted: msg });
