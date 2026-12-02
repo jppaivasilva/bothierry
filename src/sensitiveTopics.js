@@ -52,3 +52,26 @@ export function addTopic(rawText, { by = null, now = new Date(), file = DEFAULT_
   saveTopics(list, file);
   return { ok: true, topic };
 }
+
+export const SENSITIVE_WARNING = '⚠️ Tópico sensível, amigo. Melhor parar.';
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Qual topico sensivel a mensagem cita? Devolve o topico (como esta na lista) ou null.
+ * Compara palavra inteira, sem acento e sem diferenciar maiuscula; aceita plural
+ * ("memórias") e as palavras juntas ou separadas por espaco/hifen ("mousepad",
+ * "ar condicionado"). Comandos (!add, !topicos...) nao contam.
+ */
+export function findSensitiveTopic(text, topics) {
+  const raw = String(text ?? '').trim();
+  if (!raw || /^[!/]\S/.test(raw)) return null;
+  const haystack = raw.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  for (const t of topics) {
+    const words = topicKey(t.topico).split(' ').filter(Boolean);
+    if (!words.length) continue;
+    const body = words.map((w) => `${escapeRegex(w)}s?`).join('[\\s\\-_]*');
+    if (new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'u').test(haystack)) return t.topico;
+  }
+  return null;
+}
