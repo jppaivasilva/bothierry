@@ -1,15 +1,20 @@
-// !topicos (lista os topicos sensiveis) e !add <palavra> (cadastra um novo).
+// !topicos (lista os topicos sensiveis), !addtopico, !editartopico e !removertopico.
 import { loadTopics, addTopic, editTopic, removeTopic, MAX_TOPIC_LENGTH } from '../sensitiveTopics.js';
 import { formatDisplayName } from '../displayNames.js';
 
+export const TOPIC_COMMANDS_HELP =
+  '*!addtopico palavra* — cadastra um tópico\n' +
+  '*!editartopico 5 texto* — troca o tópico 5\n' +
+  '*!removertopico 5* — tira o tópico 5';
+
 export async function commandTopicos({ sock, groupJid }) {
   const topics = loadTopics();
-  if (!topics.length) return sock.sendMessage(groupJid, { text: '🤐 Nenhum tópico sensível cadastrado. Pra cadastrar: *!add palavra*' });
+  if (!topics.length) return sock.sendMessage(groupJid, { text: `🤐 Nenhum tópico sensível cadastrado.\n\n${TOPIC_COMMANDS_HELP}` });
   const lines = topics.map((t, i) => `${i + 1}. ${t.topico}`);
-  return sock.sendMessage(groupJid, { text: `🤐 *Tópicos sensíveis* (melhor não tocar no assunto)\n\n${lines.join('\n')}\n\nPra cadastrar outro: *!add palavra*` });
+  return sock.sendMessage(groupJid, { text: `🤐 *Tópicos sensíveis* (melhor não tocar no assunto)\n\n${lines.join('\n')}\n\n${TOPIC_COMMANDS_HELP}` });
 }
 
-export async function commandAdd({ sock, groupJid, senderName, args }) {
+export async function commandAddTopico({ sock, groupJid, senderName, args }) {
   const by = formatDisplayName(senderName || '') || null;
   const result = addTopic(args, { by });
   if (result.ok) {
@@ -17,7 +22,7 @@ export async function commandAdd({ sock, groupJid, senderName, args }) {
     return sock.sendMessage(groupJid, { text: `🤐 Anotado: *${result.topic.topico}* agora é tópico sensível (${total} na lista). Manda *!topicos* pra ver todos.` });
   }
   const text = {
-    vazio: 'Use: *!add palavra* — ex.: *!add Mouse Pad* 🤐',
+    vazio: 'Use: *!addtopico palavra* — ex.: *!addtopico Mouse Pad* 🤐',
     longo: `Tópico muito grande, máximo de ${MAX_TOPIC_LENGTH} letras 🤏`,
     repetido: `*${result.existing}* já está na lista de tópicos sensíveis 🤐`,
   }[result.error];

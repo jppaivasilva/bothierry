@@ -1,4 +1,4 @@
-// Topicos sensiveis do grupo: !topicos lista, !add <palavra> cadastra.
+// Topicos sensiveis do grupo: !topicos lista, !addtopico / !editartopico / !removertopico mexem na lista.
 // Ficam so na VM (topicos_sensiveis.json, fora do git, entra no backup). Se o
 // arquivo ainda nao existe, comeca com a lista inicial abaixo.
 import fs from 'fs';
@@ -91,7 +91,7 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * Qual topico sensivel a mensagem cita? Devolve o topico (como esta na lista) ou null.
  * Compara palavra inteira, sem acento e sem diferenciar maiuscula; aceita plural
  * ("memórias") e as palavras juntas ou separadas por espaco/hifen ("mousepad",
- * "ar condicionado"). Comandos (!add, !topicos...) nao contam.
+ * "ar condicionado"). Comandos (!addtopico, !topicos...) nao contam.
  */
 export function findSensitiveTopic(text, topics) {
   const raw = String(text ?? '').trim();

@@ -11,7 +11,7 @@ import { commandAudios, commandSalvarAudio } from './audioCommands.js';
 import { commandMemoria, commandEsquecer, commandInsultos } from './memoryCommands.js';
 import { commandLembretes, commandCancelarLembrete } from './reminderFlow.js';
 import { commandStatusGrupo } from './statusCommands.js';
-import { commandTopicos, commandAdd, commandEditarTopico, commandRemoverTopico } from './topicCommands.js';
+import { commandTopicos, commandAddTopico, commandEditarTopico, commandRemoverTopico } from './topicCommands.js';
 
 // Reconhece tanto "!comando" quanto "/comando" como prefixo de comando.
 export function parseCommand(text) {
@@ -39,7 +39,7 @@ export const COMMAND_CATEGORIES = [
       { name: 'regras', description: 'lista as regras do grupo' },
       { name: 'regulamento', description: 'mostra o manifesto oficial do grupo' },
       { name: 'topicos', description: 'lista os tópicos sensíveis do grupo' },
-      { name: 'add', description: 'cadastra um tópico sensível — !add palavra' },
+      { name: 'addtopico', description: 'cadastra um tópico sensível — !addtopico palavra' },
       { name: 'editartopico', description: 'troca um tópico sensível — !editartopico 5 conta de luz' },
       { name: 'removertopico', description: 'tira um tópico sensível da lista — !removertopico 5' },
     ],
@@ -132,7 +132,7 @@ export const commands = {
   memoria: commandMemoria,
   esquecer: commandEsquecer,
   topicos: commandTopicos,
-  add: commandAdd,
+  addtopico: commandAddTopico,
   editartopico: commandEditarTopico,
   removertopico: commandRemoverTopico,
 };
