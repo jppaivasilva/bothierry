@@ -483,5 +483,10 @@
   "pr": 98,
   "titulo": "!add vira !addtopico",
   "resumo": "Os comandos dos tópicos sensíveis agora são !addtopico, !editartopico e !removertopico, e o !topicos mostra os três no fim da lista."
+ },
+ {
+  "pr": 99,
+  "titulo": "Tópicos sensíveis no painel",
+  "resumo": "A aba Comandos do painel (e o !menu) ganhou o cartão 🤐 Tópicos sensíveis com !topicos, !addtopico, !editartopico e !removertopico."
  }
 ]
