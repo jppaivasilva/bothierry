@@ -468,5 +468,10 @@
   "pr": 95,
   "titulo": "Tópicos sensíveis (!topicos e !add)",
   "resumo": "!topicos lista os tópicos sensíveis do grupo e !add palavra cadastra um novo (sem repetir, ignorando acento e maiúscula). A lista começa com Memória, Ar-condicionado, Mouse Pad e Garrafa Pet."
+ },
+ {
+  "pr": 96,
+  "titulo": "Aviso de tópico sensível",
+  "resumo": "Quando alguém cita na mensagem um dos tópicos do !topicos, o bot responde citando a mensagem: \"⚠️ Tópico sensível, amigo. Melhor parar.\""
  }
 ]

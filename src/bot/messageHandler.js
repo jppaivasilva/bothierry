@@ -1,6 +1,7 @@
 // Tratamento de cada mensagem recebida: link repetido, thumb, regras, marcos, comandos, perguntas ao bot.
 
 import { ThanksStreak, THANKS_TARGET_NAME, isThanksToTarget } from '../thanks.js';
+import { loadTopics, findSensitiveTopic, SENSITIVE_WARNING } from '../sensitiveTopics.js';
 import { loadSeenMessageIds, extractUrls, wasUrlSentSince, logMessage, findSenderJidByName, getDailyCounts } from '../db.js';
 import { debugLog, sentByBot, normalizeJid, getGroupName, LINK_REPEAT_AUDIO, getBrasiliaNow, DASHBOARD_URL, getOpenAIClient } from './shared.js';
 import fs from 'fs';
@@ -161,6 +162,18 @@ sock.ev.on('messages.upsert', async ({ messages, type }) => {
         recordMessage();
       } catch (err) {
         console.error('Erro ao gravar mensagem no log:', err);
+      }
+
+      // Topico sensivel (lista do !topicos): responde citando a mensagem pra pessoa parar.
+      try {
+        const topic = findSensitiveTopic(botText, loadTopics());
+        if (topic) {
+          debugLog(`[debug] topico sensivel "${topic}" citado por ${senderName}`);
+          const sent = await sock.sendMessage(groupJid, { text: SENSITIVE_WARNING }, { quoted: msg });
+          if (sent?.key?.id) sentByBot.add(sent.key.id);
+        }
+      } catch (err) {
+        console.error('Erro ao avisar topico sensivel:', err);
       }
 
       // 3 "Obrigado @Nicholas" seguidos: o bot responde com uma enxurrada de obrigados.
