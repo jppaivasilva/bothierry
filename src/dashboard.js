@@ -2005,7 +2005,7 @@ function renderMenu(query) {
   });
   // Colunas, da esquerda pra direita. O cartao de Áudios fica ao lado esquerdo do Outros.
   // Categoria nova que nao esteja aqui entra na ultima coluna.
-  const COLUMN_LAYOUT = [['Ranking e regras', 'Eventos'], ['Aniversários'], ['Áudios'], ['Outros']];
+  const COLUMN_LAYOUT = [['Ranking e regras', 'Eventos'], ['Aniversários', 'Tópicos sensíveis'], ['Áudios'], ['Outros']];
   const placed = new Set(COLUMN_LAYOUT.flat());
   const cols = COLUMN_LAYOUT.map((titles) => titles.map((t) => blocks[t]).filter(Boolean));
   Object.keys(blocks).filter((t) => !placed.has(t)).forEach((t) => cols[cols.length - 1].push(blocks[t]));

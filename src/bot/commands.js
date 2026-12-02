@@ -38,10 +38,16 @@ export const COMMAND_CATEGORIES = [
       { name: 'wrapped', description: 'seu Bothierry Wrapped do ano (use "!wrapped grupo" pro do grupo)' },
       { name: 'regras', description: 'lista as regras do grupo' },
       { name: 'regulamento', description: 'mostra o manifesto oficial do grupo' },
-      { name: 'topicos', description: 'lista os tópicos sensíveis do grupo' },
+    ],
+  },
+  {
+    emoji: '🤐',
+    title: 'Tópicos sensíveis',
+    commands: [
+      { name: 'topicos', description: 'lista os tópicos sensíveis (quem citar um deles leva um "Tópico sensível, amigo. Melhor parar.")' },
       { name: 'addtopico', description: 'cadastra um tópico sensível — !addtopico palavra' },
-      { name: 'editartopico', description: 'troca um tópico sensível — !editartopico 5 conta de luz' },
-      { name: 'removertopico', description: 'tira um tópico sensível da lista — !removertopico 5' },
+      { name: 'editartopico', description: 'troca um tópico pelo número da lista — !editartopico 5 conta de luz' },
+      { name: 'removertopico', description: 'tira um tópico da lista pelo número — !removertopico 5' },
     ],
   },
   {
