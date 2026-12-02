@@ -164,7 +164,7 @@ Tudo em `src/` (JavaScript, módulos ES):
 | `bot/vision.js` | **Visão**: foto/print/figurinha vai junto pra IA (reduzida a 1024 px, nunca gravada em disco) |
 | `bot/groupStatus.js` · `statusCommands.js` · `root.js` | **Status de grupo** (texto e foto, manual e automático) e a noção de "root" do WhatsApp (conta do bot ou `ROOT_NUMBERS`) |
 | `bot/memoryCommands.js` | Comandos `!memoria`, `!esquecer` e `!insultos` |
-| `sensitiveTopics.js` · `bot/topicCommands.js` | **Tópicos sensíveis** (`topicos_sensiveis.json`), comandos `!topicos` / `!add` / `!editartopico` / `!removertopico` e o aviso quando alguém cita um deles |
+| `sensitiveTopics.js` · `bot/topicCommands.js` | **Tópicos sensíveis** (`topicos_sensiveis.json`), comandos `!topicos` / `!addtopico` / `!editartopico` / `!removertopico` e o aviso quando alguém cita um deles |
 | `groupPhoto.js` | Foto do grupo/bot editada por IA |
 | `avatars.js` | Cache de fotos de perfil dos membros |
 | `displayNames.js` | **Nome padronizado** de cada pessoa (acento, maiúsculas, homônimos) — usado em **todo lugar**: painel, rankings do WhatsApp, `!resumo`, eventos, perguntas sobre dados e aniversários |
@@ -220,7 +220,7 @@ Tudo em arquivos na pasta do projeto, **na VM** (a maioria está no `.gitignore`
 | `ai_queue.json` | fila das perguntas ao bot (pendentes e as últimas 200 concluídas) | não |
 | `bot_actions.jsonl` | diário do que o bot fez e do que aconteceu no grupo (avisos, expulsões, entradas/saídas) | não |
 | `insult_history.json` | histórico permanente de insultos e expulsões por pessoa | não |
-| `topicos_sensiveis.json` | tópicos sensíveis do `!topicos` / `!add` (criado com Memória, Ar-condicionado, Mouse Pad e Garrafa Pet) | não |
+| `topicos_sensiveis.json` | tópicos sensíveis do `!topicos` / `!addtopico` (criado com Memória, Ar-condicionado, Mouse Pad e Garrafa Pet) | não |
 | `group_status_state.json` | status de grupo que o bot postou (pra poder apagar) | não |
 | `openai_usage.jsonl` | consumo da OpenAI (tokens e custo estimado) | não |
 | `audios/` | áudios tocáveis (`!nome`), `repetido.mp3` do aviso de link repetido | não |
@@ -363,7 +363,7 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 | `!audios` · `!<nome>` | lista os áudios; qualquer arquivo de `audios/` vira comando |
 | `!salvaraudio nome` | responda um áudio: salva com o nome escolhido e vira `!nome` |
 | `!regras` · `!regulamento` · `!megasena` | textos fixos |
-| `!topicos` · `!add palavra` · `!editartopico 5 texto` · `!removertopico 5` | lista os tópicos sensíveis do grupo / cadastra um novo (não aceita repetido, ignora acento e maiúscula) / troca ou tira o tópico pelo número da lista. Quando alguém cita um tópico da lista numa mensagem, o bot responde citando ela: "⚠️ Tópico sensível, amigo. Melhor parar." (palavra inteira, ignora acento/maiúscula, aceita plural e "mousepad"/"mouse pad"; comandos e mensagens da própria conta do bot não contam) |
+| `!topicos` · `!addtopico palavra` · `!editartopico 5 texto` · `!removertopico 5` | lista os tópicos sensíveis do grupo / cadastra um novo (não aceita repetido, ignora acento e maiúscula) / troca ou tira o tópico pelo número da lista (o `!topicos` mostra esses três comandos no fim da lista). Quando alguém cita um tópico da lista numa mensagem, o bot responde citando ela: "⚠️ Tópico sensível, amigo. Melhor parar." (palavra inteira, ignora acento/maiúscula, aceita plural e "mousepad"/"mouse pad"; comandos e mensagens da própria conta do bot não contam) |
 | `!policiafederal` · `!otario` | zoeiras |
 | `!statusgrupo texto` · (responda uma foto) `!statusgrupo` · `!statusgrupo apagar` | posta um status no grupo / a foto vira status / remove o seu último |
 | `!insultos` | quadro de quem mais xingou o bot e quantas vezes foi expulso |
