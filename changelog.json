@@ -488,5 +488,10 @@
   "pr": 100,
   "titulo": "Aba Aniversários redesenhada",
   "resumo": "A aba de aniversários deixou de ser uma coluna estreita de cartões empilhados. Agora ocupa a largura toda: faixa com os próximos 6 aniversários (foto grande, data com dia da semana, signo e contagem), resumo (cadastrados, neste mês, mês mais cheio) com gráfico de aniversários por mês clicável e os 12 meses em cartões distribuídos em 4, 3, 2 ou 1 colunas conforme a tela, com o mês atual destacado. Testes novos protegem o script do painel, o cálculo de signo e a virada do ano."
+ },
+ {
+  "pr": 101,
+  "titulo": "Aniversários em linha do tempo (2 trilhos, cartões iguais)",
+  "resumo": "Os 12 meses da aba Aniversários agora são cartões do mesmo tamanho, em dois trilhos: janeiro a junho na primeira linha e julho a dezembro na segunda (6 por linha em tela larga, 4, 3, 2 ou 1 em telas menores). Cada cartão tem uma faixa colorida no topo (cinza nos meses que já passaram, azul-roxo nos próximos, forte no mês atual), a mesma altura para todos e linhas mais compactas. Acabou a bagunça de alturas diferentes."
  }
 ]
