@@ -537,26 +537,34 @@ ${FAVICON_TAGS}
   .bd-bar em { font-style: normal; font-size: 11px; font-weight: 800; color: var(--text-primary); }
   .bd-bar small { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); }
   .bd-bar.current small { color: var(--accent-blue); }
-  .bd-grid { display: flex; gap: 14px; align-items: flex-start; }
-  .bd-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .bd-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+  @media (min-width: 460px) { .bd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 700px) { .bd-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 1000px) { .bd-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (min-width: 1400px) { .bd-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .bd-overview { grid-template-columns: minmax(0, 1fr); } }
-  .bd-tile { padding: 16px 12px 8px; scroll-margin-top: 16px; }
+  .bd-tile { padding: 18px 10px 8px; scroll-margin-top: 16px; display: flex; flex-direction: column; container-type: inline-size; }
+  .bd-tile::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: linear-gradient(90deg, rgba(0,122,255,.55), rgba(175,82,222,.55)); }
+  .bd-tile.past-month::after { background: linear-gradient(90deg, rgba(60,60,67,.22), rgba(60,60,67,.22)); }
+  .bd-tile.current::after { height: 7px; background: linear-gradient(90deg, #2F8BFF, #8F6BFF); }
   .bd-tile.current { box-shadow: 0 0 0 2px var(--accent-blue), var(--glass-shadow); }
-  .bd-tile.empty { opacity: .55; }
+  .bd-tile.empty { opacity: .6; }
   .bd-th { display: flex; align-items: center; justify-content: space-between; margin: 0 6px 8px; }
   .bd-th b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
   .bd-th b em { font-style: normal; margin-left: 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-blue); }
   .bd-count { font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: var(--pill-bg); }
-  .bd-emptymsg { font-size: 13px; color: var(--text-secondary); padding: 10px 6px 14px; }
-  .bd-person { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 12px; }
+  .bd-emptymsg { font-size: 13px; color: var(--text-secondary); flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px 6px 18px; text-align: center; }
+  .bd-person { display: flex; align-items: center; gap: 8px; padding: 4px 4px; border-radius: 12px; }
   .bd-person + .bd-person { margin-top: 2px; }
-  .bd-person .avatar-mini, .bd-person .avatar-fallback { width: 36px; height: 36px; font-size: 13px; }
-  .bd-day { width: 40px; height: 40px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,122,255,.10); color: var(--accent-blue); font-weight: 800; font-size: 16px; line-height: 1; flex-shrink: 0; }
-  .bd-day small { font-size: 8px; font-weight: 800; text-transform: uppercase; margin-top: 2px; letter-spacing: .03em; }
+  .bd-person .avatar-mini, .bd-person .avatar-fallback { width: 30px; height: 30px; font-size: 11px; }
+  .bd-day { width: 34px; height: 34px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,122,255,.10); color: var(--accent-blue); font-weight: 800; font-size: 16px; line-height: 1; flex-shrink: 0; }
+  .bd-day small { font-size: 7.5px; font-weight: 800; text-transform: uppercase; margin-top: 2px; letter-spacing: .03em; }
   .bd-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .bd-who b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bd-who b { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bd-who small { font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bd-when { font-size: 11px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
+  .bd-when { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
+  /* cartoes estreitos (6 colunas): some o texto secundario e deixa so o essencial */
+  @container (max-width: 215px) { .bd-who small { display: none; } .bd-when { display: none; } .bd-person.today .bd-when, .bd-person.next .bd-when { display: block; } }
   .bd-person.past { opacity: .72; }
   .bd-person.next { background: linear-gradient(90deg, rgba(0,122,255,.14), rgba(175,82,222,.14)); }
   .bd-person.next .bd-when { color: var(--accent-blue); }
@@ -2036,47 +2044,29 @@ function renderBirthdaysTab(query) {
     listBox.innerHTML = '<div class="member-empty">Nenhum aniversariante encontrado.</div>';
     return;
   }
-  // Cada mes vira um cartao. Distribuicao em linhas (mes 1, 2, 3, 4 / 5, 6, 7, 8 ...) por colunas independentes:
-  // a ordem dos meses fica previsivel e os cartoes nao se esticam pra altura do vizinho (sem vazio por dentro).
-  const ncols = bdCols();
-  bdLastCols = ncols;
-  const cols = [];
-  for (let i = 0; i < ncols; i++) cols.push({ html: '' });
-  let placed = 0;
+  // Os 12 meses viram cartoes do MESMO tamanho, em ordem: a grade (CSS) pega 6 por linha em tela larga —
+  // primeira linha de janeiro a junho, segunda de julho a dezembro — e 4, 3, 2 ou 1 em telas menores.
+  let html = '';
   for (let month = 1; month <= 12; month++) {
     const inMonth = list.filter((b) => b.month === month);
     if (q && inMonth.length === 0) continue;
     const current = !q && month === info.today.m;
-    const card = '<div id="bd-m-' + month + '" class="card bd-tile' + (current ? ' current' : '') + (inMonth.length === 0 ? ' empty' : '') + '">' +
+    const pastMonth = !q && month < info.today.m;
+    html += '<div id="bd-m-' + month + '" class="card bd-tile' + (current ? ' current' : '') + (pastMonth ? ' past-month' : '') + (inMonth.length === 0 ? ' empty' : '') + '">' +
       '<div class="bd-th"><b>' + BD_MONTHS[month - 1] + (current ? '<em>este mês</em>' : '') + '</b><span class="bd-count">' + inMonth.length + '</span></div>' +
       (inMonth.length === 0 ? '<div class="bd-emptymsg">Sem aniversários 🎈</div>' : inMonth.map((b) => {
         const sg = bdSign(b.day, b.month);
         const nick = (b.display || b.name).toLowerCase() !== b.name.toLowerCase() ? escapeHtml(b.name) + ' · ' : '';
-        return '<div class="bd-person' + (b.isToday ? ' today' : b.isNext ? ' next' : b.past ? ' past' : '') + '">' +
+        return '<div class="bd-person' + (b.isToday ? ' today' : b.isNext ? ' next' : b.past ? ' past' : '') + '" title="' + escapeHtml(b.display || b.name) + '">' +
           '<span class="bd-day">' + b.day + '<small>' + BD_WEEKDAYS[new Date(Date.UTC(b.year, b.month - 1, b.day)).getUTCDay()] + '</small></span>' +
           bdAvatar(b, 'avatar-mini') +
           '<span class="bd-who"><b>' + escapeHtml(b.display || b.name) + '</b><small>' + nick + sg[0] + ' ' + sg[1] + '</small></span>' +
           '<span class="bd-when">' + (b.past && !b.isNext ? '✓' : bdWhen(b)) + '</span></div>';
       }).join('')) + '</div>';
-    cols[placed % ncols].html += card;
-    placed += 1;
   }
-  listBox.innerHTML = '<div class="bd-grid">' + cols.map((c) => '<div class="bd-col">' + c.html + '</div>').join('') + '</div>';
+  listBox.innerHTML = '<div class="bd-grid">' + html + '</div>';
 }
 
-// Quantas colunas cabem (12 meses dividem bem por 1, 2, 3 e 4).
-var bdLastCols = 0;
-function bdCols() {
-  const w = window.innerWidth;
-  return w >= 1500 ? 4 : w >= 1000 ? 3 : w >= 640 ? 2 : 1;
-}
-var bdResizeTimer = null;
-window.addEventListener('resize', () => {
-  clearTimeout(bdResizeTimer);
-  bdResizeTimer = setTimeout(() => {
-    if (menuData && document.getElementById('tab-birthdays').classList.contains('active') && bdCols() !== bdLastCols) renderBirthdaysTab(document.getElementById('bdaySearch').value);
-  }, 150);
-});
 
 document.getElementById('bdayOverview').addEventListener('click', (e) => {
   const bar = e.target.closest('.bd-bar');

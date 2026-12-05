@@ -73,3 +73,9 @@ test('o fuso e o de Brasilia: 02h UTC ainda e o dia anterior no Brasil', () => {
   assert.deepEqual(plain(r.next.map((b) => b.name)), ['Cinco'], 'em Brasilia ainda e dia 5');
   assert.deepEqual(plain(r.today), { y: 2026, m: 12, d: 5 });
 });
+
+test('os 12 meses ficam em cartoes do mesmo tamanho: 6 por linha em tela larga (Jan-Jun em cima, Jul-Dez embaixo)', () => {
+  assert.match(DASHBOARD_HTML, /\.bd-grid \{[^}]*display: grid[^}]*grid-auto-rows: 1fr/, 'linhas de mesma altura');
+  assert.match(DASHBOARD_HTML, /min-width: 1400px\) \{ \.bd-grid \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/);
+  for (const n of [4, 3, 2]) assert.ok(DASHBOARD_HTML.includes(`repeat(${n}, minmax(0, 1fr))`), `${n} colunas em telas menores (12 divide por ${n})`);
+});
