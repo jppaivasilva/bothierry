@@ -483,5 +483,10 @@
   "pr": 98,
   "titulo": "!add vira !addtopico",
   "resumo": "Os comandos dos tópicos sensíveis agora são !addtopico, !editartopico e !removertopico, e o !topicos mostra os três no fim da lista."
+ },
+ {
+  "pr": 100,
+  "titulo": "Aba Aniversários redesenhada",
+  "resumo": "A aba de aniversários deixou de ser uma coluna estreita de cartões empilhados. Agora ocupa a largura toda: faixa com os próximos 6 aniversários (foto grande, data com dia da semana, signo e contagem), resumo (cadastrados, neste mês, mês mais cheio) com gráfico de aniversários por mês clicável e os 12 meses em cartões distribuídos em 4, 3, 2 ou 1 colunas conforme a tela, com o mês atual destacado. Testes novos protegem o script do painel, o cálculo de signo e a virada do ano."
  }
 ]

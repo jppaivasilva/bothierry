@@ -255,7 +255,7 @@ function getTodayRanking(hourSince, hourUntil, date) {
   };
 }
 
-const DASHBOARD_HTML = `<!doctype html>
+export const DASHBOARD_HTML = `<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
@@ -510,6 +510,59 @@ ${FAVICON_TAGS}
   .bday-next .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
   .bday-next .nm { font-size: 20px; font-weight: 800; margin-top: 2px; }
   .bday-next .dt { font-size: 13px; font-weight: 600; opacity: .92; margin-top: 2px; }
+  /* ---- Aba Aniversarios: faixa dos proximos + resumo + grade dos 12 meses ---- */
+  .bd-sec { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); margin: 4px 2px 12px; }
+  .bd-hero { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 2px 18px; margin: 0 -2px 6px; }
+  .bd-hcard { flex: 1 1 250px; min-width: 230px; scroll-snap-align: start; border-radius: 22px; padding: 18px 16px; background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; }
+  .bd-hcard.first { color: #fff; background: linear-gradient(135deg, #2F8BFF, #8F6BFF); box-shadow: 0 10px 28px rgba(80,100,255,.32); border-color: transparent; }
+  .bd-hcard.first.is-today { background: linear-gradient(135deg, #ffb300, #ff7a00); box-shadow: 0 10px 28px rgba(255,140,0,.34); }
+  .bd-hcard .avatar-mini, .bd-hcard .avatar-fallback { width: 76px; height: 76px; font-size: 28px; margin-bottom: 4px; box-shadow: 0 0 0 3px #fff, 0 8px 18px rgba(0,0,0,.18); }
+  .bd-hname { font-size: 18px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+  .bd-hdate { font-size: 13px; font-weight: 600; opacity: .8; }
+  .bd-pill { margin-top: 6px; font-size: 12px; font-weight: 800; padding: 4px 14px; border-radius: 999px; background: rgba(0,122,255,.12); color: var(--accent-blue); }
+  .bd-hcard.first .bd-pill { background: rgba(255,255,255,.24); color: #fff; }
+  .bd-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; margin-bottom: 20px; }
+  .bd-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .bd-stat, .bd-year { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 18px; box-shadow: var(--glass-shadow); }
+  .bd-stat { padding: 16px 8px; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+  .bd-stat b { font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  .bd-stat span { margin-top: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); }
+  .bd-year { padding: 14px 16px 12px; }
+  .bd-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; height: 122px; }
+  .bd-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; cursor: pointer; }
+  .bd-bar i { display: block; width: 100%; max-width: 36px; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, var(--accent-blue), var(--accent-purple)); opacity: .7; transition: opacity .15s var(--ease-out), transform .15s var(--ease-out); }
+  .bd-bar:hover i { opacity: 1; transform: translateY(-2px); }
+  .bd-bar.current i { opacity: 1; box-shadow: 0 0 0 2px rgba(0,122,255,.35); }
+  .bd-bar.zero i { background: var(--divider); opacity: 1; }
+  .bd-bar em { font-style: normal; font-size: 11px; font-weight: 800; color: var(--text-primary); }
+  .bd-bar small { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); }
+  .bd-bar.current small { color: var(--accent-blue); }
+  .bd-grid { display: flex; gap: 14px; align-items: flex-start; }
+  .bd-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  @media (max-width: 900px) { .bd-overview { grid-template-columns: minmax(0, 1fr); } }
+  .bd-tile { padding: 16px 12px 8px; scroll-margin-top: 16px; }
+  .bd-tile.current { box-shadow: 0 0 0 2px var(--accent-blue), var(--glass-shadow); }
+  .bd-tile.empty { opacity: .55; }
+  .bd-th { display: flex; align-items: center; justify-content: space-between; margin: 0 6px 8px; }
+  .bd-th b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+  .bd-th b em { font-style: normal; margin-left: 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-blue); }
+  .bd-count { font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: var(--pill-bg); }
+  .bd-emptymsg { font-size: 13px; color: var(--text-secondary); padding: 10px 6px 14px; }
+  .bd-person { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 12px; }
+  .bd-person + .bd-person { margin-top: 2px; }
+  .bd-person .avatar-mini, .bd-person .avatar-fallback { width: 36px; height: 36px; font-size: 13px; }
+  .bd-day { width: 40px; height: 40px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,122,255,.10); color: var(--accent-blue); font-weight: 800; font-size: 16px; line-height: 1; flex-shrink: 0; }
+  .bd-day small { font-size: 8px; font-weight: 800; text-transform: uppercase; margin-top: 2px; letter-spacing: .03em; }
+  .bd-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bd-who b { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bd-who small { font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bd-when { font-size: 11px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
+  .bd-person.past { opacity: .72; }
+  .bd-person.next { background: linear-gradient(90deg, rgba(0,122,255,.14), rgba(175,82,222,.14)); }
+  .bd-person.next .bd-when { color: var(--accent-blue); }
+  .bd-person.today { background: rgba(255,204,0,.28); }
+  .bd-person.today .bd-day { background: #ffb300; color: #fff; }
+  .bd-person.today .bd-when { color: #b25e00; }
   .menu-date { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; color: var(--text-secondary); min-width: 38px; }
   .admin-only { display: none !important; }
   body.is-admin .admin-only { display: revert !important; }
@@ -767,9 +820,10 @@ ${FAVICON_TAGS}
   </div>
 
   <div id="tab-birthdays" class="tab-panel">
-  <div class="sub">Todos os aniversariantes cadastrados, por mês · o bot avisa às 9h no dia</div>
+  <div class="sub">Quem faz aniversário e quando · o bot avisa às 9h no dia, com o cartão e a foto no grupo</div>
   <input type="text" id="bdaySearch" class="member-search" placeholder="Buscar aniversariante..." />
-  <div id="bdayBanner"></div>
+  <div id="bdayHero"></div>
+  <div id="bdayOverview"></div>
   <div id="bdayList"></div>
   <div class="chart-box admin-only" style="margin-top:16px;">
     <div class="section-head">Aniversariantes</div>
@@ -1909,46 +1963,127 @@ async function loadBirthdaysTab() {
   renderBirthdaysTab(document.getElementById('bdaySearch').value);
 }
 
+var BD_MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+var BD_MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+var BD_WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+var BD_SIGNS = [['♑', 'Capricórnio'], ['♒', 'Aquário'], ['♓', 'Peixes'], ['♈', 'Áries'], ['♉', 'Touro'], ['♊', 'Gêmeos'], ['♋', 'Câncer'], ['♌', 'Leão'], ['♍', 'Virgem'], ['♎', 'Libra'], ['♏', 'Escorpião'], ['♐', 'Sagitário']];
+var BD_SIGN_CUT = [20, 19, 21, 20, 21, 21, 23, 23, 23, 23, 22, 22];
+
+// Signo pelo dia/mes (so pra enfeitar a lista).
+function bdSign(day, month) {
+  return BD_SIGNS[day >= BD_SIGN_CUT[month - 1] ? month % 12 : month - 1];
+}
+
+// Foto do aniversariante: a enviada na mao, a do membro ligado ou um "?".
+function bdAvatar(b, cls) {
+  if (b.photoV) return '<img class="' + cls + '" src="/birthday-photo?name=' + encodeURIComponent(b.name) + '&v=' + b.photoV + '" alt="" />';
+  if (b.jid) return avatarImg(b.jid, b.member || b.name, cls);
+  return '<div class="avatar-fallback avatar-unknown" title="sem membro ligado">?</div>';
+}
+
+function bdWhen(b) {
+  return b.isToday ? 'hoje 🎉' : b.days === 1 ? 'amanhã' : 'em ' + b.days + ' dias';
+}
+
 function renderBirthdaysTab(query) {
   const q = query.trim().toLowerCase();
   const info = birthdayInfo(menuData.birthdays);
-  const list = info.list
+  const pad = (n) => String(n).padStart(2, '0');
+  const all = info.list;
+  const dateLabel = (b) => BD_WEEKDAYS[new Date(Date.UTC(b.year, b.month - 1, b.day)).getUTCDay()] + ', ' + b.day + ' ' + BD_MONTHS_SHORT[b.month - 1];
+  const hero = document.getElementById('bdayHero');
+  const overview = document.getElementById('bdayOverview');
+  const listBox = document.getElementById('bdayList');
+
+  // Faixa dos proximos aniversarios (some quando ha busca).
+  if (!q && all.length > 0) {
+    const upcoming = all.slice().sort((a, b) => a.days - b.days || a.month - b.month || a.day - b.day).slice(0, 6);
+    const todayHas = upcoming[0].isToday;
+    hero.innerHTML = '<div class="bd-sec">' + (todayHas ? '🎉 Hoje tem aniversário!' : '🎂 Próximos aniversários') + '</div><div class="bd-hero">' +
+      upcoming.map((b) => {
+        const sg = bdSign(b.day, b.month);
+        return '<div class="bd-hcard' + (b.isNext ? ' first' : '') + (b.isToday ? ' is-today' : '') + '">' + bdAvatar(b, 'avatar-mini') +
+          '<div class="bd-hname">' + escapeHtml(b.display || b.name) + '</div>' +
+          '<div class="bd-hdate">' + dateLabel(b) + ' · ' + sg[0] + ' ' + sg[1] + '</div>' +
+          '<div class="bd-pill">' + bdWhen(b) + '</div></div>';
+      }).join('') + '</div>';
+  } else {
+    hero.innerHTML = '';
+  }
+
+  // Resumo + grafico de aniversarios por mes (some quando ha busca).
+  if (!q && all.length > 0) {
+    const counts = new Array(12).fill(0);
+    all.forEach((b) => { counts[b.month - 1] += 1; });
+    const max = Math.max(1, ...counts);
+    const busiest = counts.indexOf(Math.max(...counts));
+    overview.innerHTML = '<div class="bd-overview"><div class="bd-stats">' +
+      '<div class="bd-stat"><b>' + all.length + '</b><span>cadastrados</span></div>' +
+      '<div class="bd-stat"><b>' + counts[info.today.m - 1] + '</b><span>em ' + BD_MONTHS_SHORT[info.today.m - 1] + '</span></div>' +
+      '<div class="bd-stat"><b>' + BD_MONTHS[busiest] + '</b><span>mês mais cheio (' + counts[busiest] + ')</span></div></div>' +
+      '<div class="bd-year"><div class="bd-sec" style="margin-bottom:8px;">Aniversários por mês · toque num mês pra ir até ele</div><div class="bd-bars">' +
+      counts.map((n, i) => '<div class="bd-bar' + (i + 1 === info.today.m ? ' current' : '') + (n === 0 ? ' zero' : '') + '" data-month="' + (i + 1) + '" title="' + BD_MONTHS[i] + ': ' + n + '">' +
+        '<em>' + (n || '') + '</em><i style="height:' + (n === 0 ? 4 : Math.max(10, Math.round((n / max) * 78))) + 'px;"></i><small>' + BD_MONTHS_SHORT[i] + '</small></div>').join('') +
+      '</div></div></div>';
+  } else {
+    overview.innerHTML = '';
+  }
+
+  const list = all
     .filter((b) => !q || b.name.toLowerCase().includes(q) || (b.display || '').toLowerCase().includes(q))
     .sort((a, b) => a.month - b.month || a.day - b.day);
-  const pad = (n) => String(n).padStart(2, '0');
-  const whenText = (b) => (b.isToday ? 'hoje 🎉' : b.days === 1 ? 'amanhã' : 'em ' + b.days + ' dias');
-  const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-  let banner = '';
-  if (!q && info.next.length > 0) {
-    const today = info.next[0].isToday;
-    const first = info.next[0];
-    banner = '<div class="bday-next' + (today ? ' is-today' : '') + '" style="max-width:420px; margin-bottom:18px;"><div class="lbl">' + (today ? '🎉 Hoje é aniversário de' : '🎂 Próximo aniversário') + '</div>' +
-      '<div class="nm">' + info.next.map((b) => escapeHtml(b.display || b.name)).join(' e ') + '</div>' +
-      '<div class="dt">' + pad(first.day) + '/' + pad(first.month) + (today ? '' : ' · ' + (first.days === 1 ? 'amanhã' : 'em ' + first.days + ' dias')) + '</div></div>';
-  }
-  document.getElementById('bdayBanner').innerHTML = banner;
   if (list.length === 0) {
-    document.getElementById('bdayList').innerHTML = '<div class="member-empty">Nenhum aniversariante encontrado.</div>';
+    listBox.innerHTML = '<div class="member-empty">Nenhum aniversariante encontrado.</div>';
     return;
   }
-  let html = '';
+  // Cada mes vira um cartao. Distribuicao em linhas (mes 1, 2, 3, 4 / 5, 6, 7, 8 ...) por colunas independentes:
+  // a ordem dos meses fica previsivel e os cartoes nao se esticam pra altura do vizinho (sem vazio por dentro).
+  const ncols = bdCols();
+  bdLastCols = ncols;
+  const cols = [];
+  for (let i = 0; i < ncols; i++) cols.push({ html: '' });
+  let placed = 0;
   for (let month = 1; month <= 12; month++) {
     const inMonth = list.filter((b) => b.month === month);
-    if (inMonth.length === 0) continue;
-    html += '<div class="card" style="margin-bottom:14px; max-width:620px;"><div class="menu-title">' + MONTHS[month - 1] + ' · ' + inMonth.length + '</div>' +
-      inMonth.map((b) =>
-        '<div class="menu-birthday' + (b.isToday ? ' today' : b.isNext ? ' next' : b.past ? ' past' : '') + '">' +
-        '<span class="menu-date">' + pad(b.day) + '/' + pad(b.month) + '</span>' +
-        (b.photoV
-          ? '<img class="avatar-mini" src="/birthday-photo?name=' + encodeURIComponent(b.name) + '&v=' + b.photoV + '" alt="" />'
-          : b.jid ? avatarImg(b.jid, b.member || b.name, 'avatar-mini') : '<div class="avatar-fallback avatar-unknown" title="sem membro ligado">?</div>') +
-        '<span class="bday-name">' + escapeHtml(b.display || b.name) +
-        ((b.display || b.name).toLowerCase() !== b.name.toLowerCase() ? '<small>apelido na lista: ' + escapeHtml(b.name) + '</small>' : '') + '</span>' +
-        '<span class="when">' + (b.past && !b.isNext ? '✓' : whenText(b)) + '</span></div>'
-      ).join('') + '</div>';
+    if (q && inMonth.length === 0) continue;
+    const current = !q && month === info.today.m;
+    const card = '<div id="bd-m-' + month + '" class="card bd-tile' + (current ? ' current' : '') + (inMonth.length === 0 ? ' empty' : '') + '">' +
+      '<div class="bd-th"><b>' + BD_MONTHS[month - 1] + (current ? '<em>este mês</em>' : '') + '</b><span class="bd-count">' + inMonth.length + '</span></div>' +
+      (inMonth.length === 0 ? '<div class="bd-emptymsg">Sem aniversários 🎈</div>' : inMonth.map((b) => {
+        const sg = bdSign(b.day, b.month);
+        const nick = (b.display || b.name).toLowerCase() !== b.name.toLowerCase() ? escapeHtml(b.name) + ' · ' : '';
+        return '<div class="bd-person' + (b.isToday ? ' today' : b.isNext ? ' next' : b.past ? ' past' : '') + '">' +
+          '<span class="bd-day">' + b.day + '<small>' + BD_WEEKDAYS[new Date(Date.UTC(b.year, b.month - 1, b.day)).getUTCDay()] + '</small></span>' +
+          bdAvatar(b, 'avatar-mini') +
+          '<span class="bd-who"><b>' + escapeHtml(b.display || b.name) + '</b><small>' + nick + sg[0] + ' ' + sg[1] + '</small></span>' +
+          '<span class="bd-when">' + (b.past && !b.isNext ? '✓' : bdWhen(b)) + '</span></div>';
+      }).join('')) + '</div>';
+    cols[placed % ncols].html += card;
+    placed += 1;
   }
-  document.getElementById('bdayList').innerHTML = html;
+  listBox.innerHTML = '<div class="bd-grid">' + cols.map((c) => '<div class="bd-col">' + c.html + '</div>').join('') + '</div>';
 }
+
+// Quantas colunas cabem (12 meses dividem bem por 1, 2, 3 e 4).
+var bdLastCols = 0;
+function bdCols() {
+  const w = window.innerWidth;
+  return w >= 1500 ? 4 : w >= 1000 ? 3 : w >= 640 ? 2 : 1;
+}
+var bdResizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(bdResizeTimer);
+  bdResizeTimer = setTimeout(() => {
+    if (menuData && document.getElementById('tab-birthdays').classList.contains('active') && bdCols() !== bdLastCols) renderBirthdaysTab(document.getElementById('bdaySearch').value);
+  }, 150);
+});
+
+document.getElementById('bdayOverview').addEventListener('click', (e) => {
+  const bar = e.target.closest('.bd-bar');
+  if (!bar) return;
+  const tile = document.getElementById('bd-m-' + bar.dataset.month);
+  if (tile) tile.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
 document.getElementById('bdaySearch').addEventListener('input', (e) => {
   if (menuData) renderBirthdaysTab(e.target.value);
@@ -1964,11 +2099,11 @@ function birthdayInfo(birthdays) {
     const thisYear = Date.UTC(ty, b.month - 1, b.day);
     const past = thisYear < todayUtc;
     const days = Math.round(((past ? Date.UTC(ty + 1, b.month - 1, b.day) : thisYear) - todayUtc) / 86400000);
-    return { ...b, past, days, isToday: days === 0 };
+    return { ...b, past, days, isToday: days === 0, year: past ? ty + 1 : ty };
   });
   const minDays = list.length ? Math.min(...list.map((b) => b.days)) : null;
   list.forEach((b) => { b.isNext = b.days === minDays; });
-  return { list, next: list.filter((b) => b.isNext) };
+  return { list, next: list.filter((b) => b.isNext), today: { y: ty, m: tm, d: td } };
 }
 
 function renderMenu(query) {
