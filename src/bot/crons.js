@@ -12,6 +12,7 @@ import { sendMorningMessage, sendEndOfDayMessage, sendWeeklyRanking, sendWeeklyS
 import { updateGroupPhotoWithNews, sendElectionUpdate } from './electionFlow.js';
 import { checkAndSendPremiere, sendGameNews, sendWrappedGroup } from './specialMessages.js';
 import { sendDueReminders } from './reminderFlow.js';
+import { checkYearEndLunch } from './yearEndLunchFlow.js';
 import { sendLightBillReminder } from './lightBillFlow.js';
 import { LIGHT_BILL_FIRST_DAY, LIGHT_BILL_HOUR } from '../lightBill.js';
 import { runBackup } from '../backup.js';
@@ -211,6 +212,7 @@ cron.schedule(
   '* * * * *',
   () => {
     if (botState.sock) sendDueReminders(botState.sock).catch((err) => console.error('Erro ao enviar lembretes (cron):', err));
+    if (botState.sock) checkYearEndLunch(botState.sock).catch((err) => console.error('Erro no almoco de fim de ano (cron):', err));
   },
   CRON_OPTIONS
 );
