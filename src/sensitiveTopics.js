@@ -83,7 +83,10 @@ export function removeTopic(n, { file = DEFAULT_FILE } = {}) {
   return { ok: true, removed };
 }
 
-export const SENSITIVE_WARNING = '⚠️ Tópico sensível, amigo. Melhor parar.';
+/** Aviso que o bot manda, citando o topico da lista que disparou o bloqueio. */
+export function sensitiveWarning(topic) {
+  return `⚠️ Tópico sensível: *${topic}*. Melhor parar, amigo.`;
+}
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

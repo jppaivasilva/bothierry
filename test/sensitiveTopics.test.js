@@ -85,3 +85,8 @@ test('aviso: conta de luz e pc com problema', async () => {
   assert.equal(findSensitiveTopic('meu PC com problema de novo', topics), 'pc com problema');
   assert.equal(findSensitiveTopic('a conta do bar', topics), null);
 });
+
+test('aviso cita o topico que disparou o bloqueio', async () => {
+  const { sensitiveWarning } = await import('../src/sensitiveTopics.js');
+  assert.equal(sensitiveWarning('gravata'), '⚠️ Tópico sensível: *gravata*. Melhor parar, amigo.');
+});
