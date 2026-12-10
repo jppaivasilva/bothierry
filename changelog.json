@@ -493,5 +493,10 @@
   "pr": 101,
   "titulo": "Aniversários em linha do tempo (2 trilhos, cartões iguais)",
   "resumo": "Os 12 meses da aba Aniversários agora são cartões do mesmo tamanho, em dois trilhos: janeiro a junho na primeira linha e julho a dezembro na segunda (6 por linha em tela larga, 4, 3, 2 ou 1 em telas menores). Cada cartão tem uma faixa colorida no topo (cinza nos meses que já passaram, azul-roxo nos próximos, forte no mês atual), a mesma altura para todos e linhas mais compactas. Acabou a bagunça de alturas diferentes."
+ },
+ {
+  "pr": 104,
+  "titulo": "Aviso de tópico sensível mostra a palavra",
+  "resumo": "O aviso agora diz qual tópico da lista disparou o bloqueio: \"⚠️ Tópico sensível: *gravata*. Melhor parar, amigo.\""
  }
 ]
