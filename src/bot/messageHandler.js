@@ -1,7 +1,7 @@
 // Tratamento de cada mensagem recebida: link repetido, thumb, regras, marcos, comandos, perguntas ao bot.
 
 import { ThanksStreak, THANKS_TARGET_NAME, isThanksToTarget } from '../thanks.js';
-import { loadTopics, findSensitiveTopic, SENSITIVE_WARNING } from '../sensitiveTopics.js';
+import { loadTopics, findSensitiveTopic, sensitiveWarning } from '../sensitiveTopics.js';
 import { loadSeenMessageIds, extractUrls, wasUrlSentSince, logMessage, findSenderJidByName, getDailyCounts } from '../db.js';
 import { debugLog, sentByBot, normalizeJid, getGroupName, LINK_REPEAT_AUDIO, getBrasiliaNow, DASHBOARD_URL, getOpenAIClient } from './shared.js';
 import fs from 'fs';
@@ -171,7 +171,7 @@ sock.ev.on('messages.upsert', async ({ messages, type }) => {
         const topic = msg.key.fromMe ? null : findSensitiveTopic(botText, loadTopics());
         if (topic) {
           debugLog(`[debug] topico sensivel "${topic}" citado por ${senderName}`);
-          const sent = await sock.sendMessage(groupJid, { text: SENSITIVE_WARNING }, { quoted: msg });
+          const sent = await sock.sendMessage(groupJid, { text: sensitiveWarning(topic) }, { quoted: msg });
           if (sent?.key?.id) sentByBot.add(sent.key.id);
         }
       } catch (err) {

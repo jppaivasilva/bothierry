@@ -363,7 +363,7 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 | `!audios` · `!<nome>` | lista os áudios; qualquer arquivo de `audios/` vira comando |
 | `!salvaraudio nome` | responda um áudio: salva com o nome escolhido e vira `!nome` |
 | `!regras` · `!regulamento` · `!megasena` | textos fixos |
-| `!topicos` · `!addtopico palavra` · `!editartopico 5 texto` · `!removertopico 5` | lista os tópicos sensíveis do grupo / cadastra um novo (não aceita repetido, ignora acento e maiúscula) / troca ou tira o tópico pelo número da lista (o `!topicos` mostra esses três comandos no fim da lista). Quando alguém cita um tópico da lista numa mensagem, o bot responde citando ela: "⚠️ Tópico sensível, amigo. Melhor parar." (palavra inteira, ignora acento/maiúscula, aceita plural e "mousepad"/"mouse pad"; comandos e mensagens da própria conta do bot não contam) |
+| `!topicos` · `!addtopico palavra` · `!editartopico 5 texto` · `!removertopico 5` | lista os tópicos sensíveis do grupo / cadastra um novo (não aceita repetido, ignora acento e maiúscula) / troca ou tira o tópico pelo número da lista (o `!topicos` mostra esses três comandos no fim da lista). Quando alguém cita um tópico da lista numa mensagem, o bot responde citando ela e dizendo qual tópico disparou: "⚠️ Tópico sensível: *gravata*. Melhor parar, amigo." (palavra inteira, ignora acento/maiúscula, aceita plural e "mousepad"/"mouse pad"; comandos e mensagens da própria conta do bot não contam) |
 | `!policiafederal` · `!otario` | zoeiras |
 | `!statusgrupo texto` · (responda uma foto) `!statusgrupo` · `!statusgrupo apagar` | posta um status no grupo / a foto vira status / remove o seu último |
 | `!insultos` | quadro de quem mais xingou o bot e quantas vezes foi expulso |
