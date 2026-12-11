@@ -567,10 +567,10 @@ export function getMemberStats(groupJid, jid) {
     d.setUTCDate(d.getUTCDate() - i);
     trendDates.push(d.toISOString().slice(0, 10));
   }
-  const trendCounts = Object.fromEntries(trendDates.map((d) => [d, 0]));
-  for (const r of myRows) {
-    if (r.messageDate in trendCounts) trendCounts[r.messageDate] += 1;
-  }
+  // Contagem por dia de todo o historico: o modal usa pra navegar de 14 em 14
+  // dias pra tras/pra frente sem precisar chamar a API de novo.
+  const dailyCounts = {};
+  for (const r of myRows) dailyCounts[r.messageDate] = (dailyCounts[r.messageDate] || 0) + 1;
 
   return {
     jid,
@@ -586,7 +586,9 @@ export function getMemberStats(groupJid, jid) {
     peakHour,
     peakDayIdx,
     peakDayName: WEEKDAY_NAMES[peakDayIdx],
-    trend: { dates: trendDates, counts: trendDates.map((d) => trendCounts[d]) },
+    today,
+    dailyCounts,
+    trend: { dates: trendDates, counts: trendDates.map((d) => dailyCounts[d] || 0) },
   };
 }
 

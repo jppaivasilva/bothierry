@@ -680,6 +680,11 @@ ${FAVICON_TAGS}
   .modal-peaks { display: flex; gap: 18px; margin-bottom: 22px; font-size: 14px; color: var(--text-secondary); }
   .modal-peaks b { color: var(--text-primary); }
   .trend-sparkline { display: flex; align-items: flex-end; gap: 4px; background: rgba(255,255,255,.5); border-radius: 10px; padding: 10px 8px 6px; box-sizing: border-box; }
+  .trend-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .trend-nav .modal-section-label { flex: 1; margin-bottom: 0; text-align: center; }
+  .trend-nav-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: rgba(255,255,255,.7); color: var(--text-primary); font-size: 18px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .trend-nav-btn:hover:not(:disabled) { background: #fff; }
+  .trend-nav-btn:disabled { opacity: .3; cursor: default; }
   .trend-bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .trend-bar .n { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
   .trend-bar .bar { width: 100%; min-height: 2px; border-radius: 3px; background: linear-gradient(180deg, var(--accent-blue), var(--accent-purple)); }
@@ -1616,22 +1621,6 @@ async function openMemberModal(jid) {
     })
     .join('');
 
-  const maxTrend = Math.max(1, ...s.trend.counts);
-  const TREND_BAR_MAX_PX = 96;
-  const trendHtml = s.trend.counts
-    .map((c, i) => {
-      const [, m, d] = s.trend.dates[i].split('-');
-      const barPx = Math.max(2, Math.round((c / maxTrend) * TREND_BAR_MAX_PX));
-      return (
-        '<div class="trend-bar">' +
-        '<div class="n">' + c + '</div>' +
-        '<div class="bar" style="height:' + barPx + 'px"></div>' +
-        '<div class="d">' + d + '/' + m + '</div>' +
-        '</div>'
-      );
-    })
-    .join('');
-
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.onclick = (e) => {
@@ -1663,10 +1652,62 @@ async function openMemberModal(jid) {
     '<div>Horário preferido: <b>' + String(s.peakHour).padStart(2, '0') + 'h</b></div>' +
     '<div>Dia preferido: <b>' + s.peakDayName + '</b></div>' +
     '</div>' +
-    '<div class="modal-section-label">Últimos 14 dias</div>' +
-    '<div class="trend-sparkline">' + trendHtml + '</div>' +
+    '<div class="trend-nav">' +
+    '<button type="button" class="trend-nav-btn" data-dir="-1" title="14 dias anteriores">‹</button>' +
+    '<div class="modal-section-label trend-label"></div>' +
+    '<button type="button" class="trend-nav-btn" data-dir="1" title="14 dias seguintes">›</button>' +
+    '</div>' +
+    '<div class="trend-sparkline"></div>' +
     '</div>';
   document.body.appendChild(overlay);
+
+  // Grafico de 14 dias com setas: offset 0 = periodo que termina hoje; cada
+  // clique em ‹ volta 14 dias. Nao passa de hoje nem de antes do 1º registro.
+  let trendOffset = 0;
+  const renderTrend = () => {
+    const dates = memberTrendDates(s.today, trendOffset);
+    const counts = dates.map((d) => s.dailyCounts[d] || 0);
+    const maxTrend = Math.max(1, ...counts);
+    const TREND_BAR_MAX_PX = 96;
+    overlay.querySelector('.trend-sparkline').innerHTML = counts
+      .map((c, i) => {
+        const [, m, d] = dates[i].split('-');
+        const barPx = Math.max(2, Math.round((c / maxTrend) * TREND_BAR_MAX_PX));
+        return (
+          '<div class="trend-bar">' +
+          '<div class="n">' + c + '</div>' +
+          '<div class="bar" style="height:' + barPx + 'px"></div>' +
+          '<div class="d">' + d + '/' + m + '</div>' +
+          '</div>'
+        );
+      })
+      .join('');
+    overlay.querySelector('.trend-label').textContent = trendOffset === 0
+      ? 'Últimos 14 dias'
+      : fmtDateBR(dates[0]) + ' – ' + fmtDateBR(dates[dates.length - 1]);
+    overlay.querySelector('.trend-nav-btn[data-dir="1"]').disabled = trendOffset === 0;
+    overlay.querySelector('.trend-nav-btn[data-dir="-1"]').disabled = dates[0] <= s.since;
+  };
+  overlay.querySelectorAll('.trend-nav-btn').forEach((btn) => {
+    btn.onclick = () => {
+      if (btn.disabled) return;
+      trendOffset = Math.max(0, trendOffset - Number(btn.dataset.dir));
+      renderTrend();
+    };
+  });
+  renderTrend();
+}
+
+// Datas (YYYY-MM-DD) dos 14 dias do bloco: offset 0 termina hoje,
+// offset 1 termina 14 dias antes, e assim por diante.
+function memberTrendDates(today, offset) {
+  const dates = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(today + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() - i - offset * 14);
+    dates.push(d.toISOString().slice(0, 10));
+  }
+  return dates;
 }
 
 function closeMemberModal() {
