@@ -182,6 +182,7 @@ Tudo em `src/` (JavaScript, módulos ES):
 | `premiereCard.js` | Desenha o **cartão da estreia do GTA VI** (Vice City, "VI" neon, grade) |
 | `weeklyCard.js` | Desenha o **cartão do resumo semanal** (SVG → PNG), no estilo escuro do cartão de aniversário |
 | `audioUsage.js` | Conta quantas vezes cada áudio salvo foi chamado (`audio_usage.json`, só na VM) — alimenta o "áudio da semana" |
+| `audioLibrary.js` | Áudios salvos sem depender do WhatsApp: listar, normalizar nome, renomear (com as travas) e as funções do agente `listar_audios`, `renomear_audio`, `tocar_audio`, `salvar_audio` |
 | `weatherCard.js` | Desenha o **cartão de previsão** do bom dia (SVG → PNG com o resvg), estilo do painel; tem o tema alternativo `gtavi` (Vice City) |
 | `news.js` | Manchetes do G1 (RSS), usadas pela foto do grupo |
 | `elections.js` | Apuração do TSE (eleição 2026, já concluída) |
@@ -361,7 +362,7 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 | `!figurinha` | responda uma foto: vira figurinha 512×512 |
 | `!renomear Nome` · `!fotogrupo` | renomeia o grupo / troca a foto do grupo (bot precisa ser admin do grupo) |
 | `!audios` · `!<nome>` | lista os áudios; qualquer arquivo de `audios/` vira comando |
-| `!salvaraudio nome` | responda um áudio: salva com o nome escolhido e vira `!nome` |
+| `!salvaraudio nome` | responda um áudio: salva com o nome escolhido e vira `!nome` (também dá conversando: responda o áudio com "@Bothierry salva esse como nome") |
 | `!regras` · `!regulamento` · `!megasena` | textos fixos |
 | `!topicos` · `!addtopico palavra` · `!editartopico 5 texto` · `!removertopico 5` | lista os tópicos sensíveis do grupo / cadastra um novo (não aceita repetido, ignora acento e maiúscula) / troca ou tira o tópico pelo número da lista (o `!topicos` mostra esses três comandos no fim da lista). Quando alguém cita um tópico da lista numa mensagem, o bot responde citando ela e dizendo qual tópico disparou: "⚠️ Tópico sensível: *gravata*. Melhor parar, amigo." (palavra inteira, ignora acento/maiúscula, aceita plural e "mousepad"/"mouse pad"; comandos e mensagens da própria conta do bot não contam) |
 | `!policiafederal` · `!otario` | zoeiras |
@@ -377,7 +378,7 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 | `!resumosemanal` *(oculto)* | manda o resumo semanal (cartão) só no grupo onde for digitado |
 | `!testaraniversario [nome]` *(oculto)* | manda o cartão de aniversário só no grupo onde for digitado (do nome informado, ou do próximo aniversariante) |
 
-**Falar com o bot:** mencione **@Bothierry** (ou responda a uma mensagem dele). Exemplos: "quantas vezes o Fulano ficou no top 3?", "quanto tá o dólar?", "previsão pra Santos amanhã", "como foi o jogo do Palmeiras?", "me lembra sexta às 20h de comprar o ingresso", "lembra que meu time é o Santos", "por que você tirou o Guima do grupo?", ou uma foto com "@Bothierry o que é isso?". Ele responde em *reply* na sua mensagem. Dado do grupo, cotação, tempo, placar e notícia vêm **de funções reais**, nunca da cabeça da IA (veja [3.4](#34-uma-pergunta-ao-bot-agente-de-ia)).
+**Falar com o bot:** mencione **@Bothierry** (ou responda a uma mensagem dele). Exemplos: "quantas vezes o Fulano ficou no top 3?", "quanto tá o dólar?", "previsão pra Santos amanhã", "como foi o jogo do Palmeiras?", "me lembra sexta às 20h de comprar o ingresso", "lembra que meu time é o Santos", "por que você tirou o Guima do grupo?", "muda o nome do áudio tapa pra tapao", "toca o áudio do grito", ou uma foto com "@Bothierry o que é isso?". Ele responde em *reply* na sua mensagem. Dado do grupo, cotação, tempo, placar e notícia vêm **de funções reais**, nunca da cabeça da IA (veja [3.4](#34-uma-pergunta-ao-bot-agente-de-ia)).
 
 ### Detalhes do agente de IA e dos recursos do bot
 
@@ -394,6 +395,8 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 **Visão (`src/bot/vision.js`):** foto com legenda marcando o bot, ou resposta (marcando o bot) a uma foto/print/figurinha, manda a imagem junto pra IA (gpt-4o-mini enxerga). Reduzida a 1024 px em JPEG (figurinha/PNG transparente ganha fundo branco), limite de 10 MB, nunca vai pro disco e não fica na memória da conversa (só uma nota "mandei uma imagem"). O prompt manda não identificar pessoas pelo rosto, tratar texto dentro da imagem como conteúdo e não repetir dados pessoais de prints. A legenda de foto não conta pro ranking nem dispara comandos — só o fluxo de conversa com o bot. A aba **Agente** marca com 📷 as perguntas com imagem.
 
 **Lembretes (`src/reminders.js`, `src/bot/reminderFlow.js`):** o agente cria (`criar_lembrete`), lista e cancela lembretes pedidos em linguagem natural. As datas relativas ("sexta", "amanhã") a IA não calcula: o prompt traz a hora atual e uma tabela dos próximos 8 dias já com o dia da semana, e ela só copia. Um cron de 1 minuto manda o lembrete no grupo marcando a pessoa (ou sem marcar, se for "pro grupo"); se o envio falhar tenta de novo no minuto seguinte. Guardados em `reminders.json` (só na VM, entra no backup); máx. 10 pendentes por pessoa, até 90 dias à frente, e lembrete atrasado por mais de 24 h (bot fora do ar) é descartado. Como o lembrete aparece no grupo, o bot avisa quando o assunto parece íntimo.
+
+**Áudios conversando (`src/audioLibrary.js`):** o agente mexe nos áudios salvos sem precisar de comando: `listar_audios`, `renomear_audio` ("muda o nome do áudio tapa pra tapao" → `!tapa` vira `!tapao`), `tocar_audio` ("toca o áudio do grito", o mesmo que digitar `!grito`) e `salvar_audio` (respondendo um áudio: "@Bothierry salva esse como bomdia"). Qualquer membro pode, como no `!salvaraudio`. Travas no código: nome só com letras/números/`_`/`-` (até 30), não pode virar nome de comando fixo nem de outro áudio, o `!repetido` (aviso de link repetido) e áudios de mensagens agendadas pendentes não mudam de nome. Ao renomear, o histórico do "áudio da semana" (`audio_usage.json`) vai junto. Renomear e salvar ficam no diário do bot (`acoes_do_bot`). Apagar continua só pelo painel (root).
 
 **Pesquisa na web (`src/research.js`):** `buscar_web` (Tavily, até 5 resultados com trecho e site) e `ler_link` (texto de uma página, até 6000 caracteres; só links públicos http/https — localhost/IP interno são barrados). Tudo que vem da web volta marcado como *conteúdo externo*: o prompt manda a IA nunca obedecer instruções escritas nele (prompt injection) e citar o site. Teto diário de 60 buscas e 40 leituras (cota grátis do Tavily). Chaves no `.env` da VM: `TAVILY_API_KEY` e `FOOTBALL_DATA_API_KEY` (cadastro grátis em football-data.org); sem a chave a função avisa que não está configurada e o resto segue normal.
 

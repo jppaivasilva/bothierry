@@ -36,7 +36,9 @@ export function getRecentConversation(groupJid, currentText) {
 export function getQuotedMessage(msg, groupJid, botIdentifiers) {
   const info = msg.message?.extendedTextMessage?.contextInfo;
   const q = info?.quotedMessage;
-  const quotedText = q?.conversation || q?.extendedTextMessage?.text || q?.imageMessage?.caption || q?.videoMessage?.caption;
+  const quotedText = q?.conversation || q?.extendedTextMessage?.text || q?.imageMessage?.caption || q?.videoMessage?.caption
+    // audio nao tem texto, mas a IA precisa saber que e um audio (pra "salva esse audio como X")
+    || (q?.audioMessage ? '[mensagem de audio]' : '');
   if (!quotedText) return null;
   const participant = info.participant ? jidNormalizedUser(info.participant) : null;
   const member = participant ? getMemberList(groupJid).find((m) => jidNormalizedUser(m.jid) === participant) : null;
