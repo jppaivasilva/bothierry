@@ -498,5 +498,10 @@
   "pr": 104,
   "titulo": "Aviso de tópico sensível mostra a palavra",
   "resumo": "O aviso agora diz qual tópico da lista disparou o bloqueio: \"⚠️ Tópico sensível: *gravata*. Melhor parar, amigo.\""
+ },
+ {
+  "pr": 106,
+  "titulo": "Áudios conversando com o bot",
+  "resumo": "Dá pra pedir pro @Bothierry renomear um áudio salvo (\"muda o nome do áudio tapa pra tapao\"), tocar um áudio (\"toca o áudio do grito\") ou salvar um áudio respondendo ele (\"salva esse como bomdia\"), sem precisar de comando."
  }
 ]
