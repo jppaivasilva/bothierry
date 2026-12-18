@@ -6,7 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const USAGE_FILE = path.join(__dirname, '..', 'audio_usage.json');
+const USAGE_FILE = process.env.AUDIO_USAGE_FILE || path.join(__dirname, '..', 'audio_usage.json');
 const KEEP_SECONDS = 30 * 24 * 60 * 60;
 
 function load() {
@@ -33,4 +33,17 @@ export function getTopAudioSince(sinceTimestamp) {
     if (count > 0 && (!best || count > best.count)) best = { name, count };
   }
   return best;
+}
+
+/** Leva o historico de usos junto quando um audio muda de nome. */
+export function renameAudioUsage(oldName, newName) {
+  try {
+    const usage = load();
+    if (!usage[oldName]) return;
+    usage[newName] = [...(usage[newName] || []), ...usage[oldName]].sort((a, b) => a - b);
+    delete usage[oldName];
+    fs.writeFileSync(USAGE_FILE, JSON.stringify(usage));
+  } catch (err) {
+    console.error('Erro ao renomear uso de audio:', err);
+  }
 }

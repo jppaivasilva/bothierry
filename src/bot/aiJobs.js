@@ -4,6 +4,21 @@ import { botState, sentByBot, getOpenAIClient } from './shared.js';
 import { answerDataQuestion } from '../dataQuestions.js';
 import { getRecentConversation } from './botConversation.js';
 import { getImageForBot } from './vision.js';
+import { commands } from './commands.js';
+import { sendAudioByName, saveQuotedAudio } from './audioCommands.js';
+
+// O que o agente pode fazer com os audios do grupo (src/audioLibrary.js):
+// tocar no grupo e salvar o audio que a pessoa respondeu.
+function audioActions(job, msg) {
+  return {
+    reserved: new Set(Object.keys(commands)),
+    send: async (name) => {
+      const sock = botState.sock;
+      return sock ? sendAudioByName({ sock, groupJid: job.groupJid }, name) : false;
+    },
+    saveQuoted: msg ? (name) => saveQuotedAudio(msg, name) : null,
+  };
+}
 
 /** Versao minima da mensagem original, que sobrevive a reinicio e ainda permite responder em "reply". */
 export function minimalQuote(msg) {
@@ -24,6 +39,7 @@ export const aiQueue = createAiQueue({
         quoted: job.quotedCtx || null,
         asker: job.senderName,
         askerJid: job.senderJid,
+        audio: audioActions(job, extras.msg),
       });
     },
     // sock.sendMessage ja e o envio confiavel (fila, espera reconectar, tenta de novo)
