@@ -14,6 +14,7 @@ import { checkAndSendPremiere, sendGameNews, sendWrappedGroup } from './specialM
 import { sendDueReminders } from './reminderFlow.js';
 import { checkYearEndLunch } from './yearEndLunchFlow.js';
 import { sendLightBillReminder } from './lightBillFlow.js';
+import { checkAppleUpdates } from './appleUpdatesFlow.js';
 import { LIGHT_BILL_FIRST_DAY, LIGHT_BILL_HOUR } from '../lightBill.js';
 import { runBackup } from '../backup.js';
 import { syncAvatars } from '../avatars.js';
@@ -213,6 +214,15 @@ cron.schedule(
   () => {
     if (botState.sock) sendDueReminders(botState.sock).catch((err) => console.error('Erro ao enviar lembretes (cron):', err));
     if (botState.sock) checkYearEndLunch(botState.sock).catch((err) => console.error('Erro no almoco de fim de ano (cron):', err));
+  },
+  CRON_OPTIONS
+);
+
+// Versao nova do iOS, iPadOS, watchOS ou macOS: confere o feed da Apple a cada minuto.
+cron.schedule(
+  '* * * * *',
+  () => {
+    if (botState.sock) checkAppleUpdates(botState.sock).catch((err) => console.error('Erro ao conferir atualizacoes da Apple (cron):', err));
   },
   CRON_OPTIONS
 );
