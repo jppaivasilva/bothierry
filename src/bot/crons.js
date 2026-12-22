@@ -12,6 +12,14 @@ import { sendMorningMessage, sendEndOfDayMessage, sendWeeklyRanking, sendWeeklyS
 import { updateGroupPhotoWithNews, sendElectionUpdate } from './electionFlow.js';
 import { checkAndSendPremiere, sendGameNews, sendWrappedGroup } from './specialMessages.js';
 import { sendDueReminders } from './reminderFlow.js';
+import { answerDataQuestion } from '../dataQuestions.js';
+
+// Executa uma tarefa agendada (agendar_tarefa): o agente faz o pedido agora.
+async function runTask(task) {
+  const client = getOpenAIClient();
+  if (!client) throw new Error('OPENAI_API_KEY nao configurada');
+  return answerDataQuestion(client, task.groupJid, '', { asker: task.nome, askerJid: task.jid, task });
+}
 import { checkYearEndLunch } from './yearEndLunchFlow.js';
 import { sendLightBillReminder } from './lightBillFlow.js';
 import { checkAppleUpdates } from './appleUpdatesFlow.js';
@@ -213,7 +221,7 @@ cron.schedule(
 cron.schedule(
   '* * * * *',
   () => {
-    if (botState.sock) sendDueReminders(botState.sock).catch((err) => console.error('Erro ao enviar lembretes (cron):', err));
+    if (botState.sock) sendDueReminders(botState.sock, { runTask }).catch((err) => console.error('Erro ao enviar lembretes (cron):', err));
     if (botState.sock) checkYearEndLunch(botState.sock).catch((err) => console.error('Erro no almoco de fim de ano (cron):', err));
   },
   CRON_OPTIONS
