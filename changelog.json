@@ -508,5 +508,10 @@
   "pr": 106,
   "titulo": "Bot mais esperto: áudios conversando, histórico inteiro e diário do grupo",
   "resumo": "O @Bothierry agora roda num modelo mais novo (gpt-5.4-mini) e enxerga o histórico inteiro do grupo: dá pra perguntar \"quando falaram do show?\" ou \"o que o Bruno disse sobre o jogo novo?\". Toda madrugada ele escreve um diário com o resumo do dia, então também responde \"resume a semana\" ou \"quando combinamos o churrasco?\". E mexe nos áudios conversando: renomear (\"muda o nome do áudio tapa pra tapao\"), tocar (\"toca o áudio do grito\") ou salvar respondendo um áudio (\"salva esse como bomdia\")."
+ },
+ {
+  "pr": 109,
+  "titulo": "Tarefas agendadas: o bot cumpre o que promete",
+  "resumo": "Agora dá pra pedir pro @Bothierry fazer algo mais tarde (\"amanhã às 14h manda a premiação do ano\") e, na hora, ele faz de verdade e manda o resultado no grupo. Antes ele só gravava um lembrete de texto. Ele também parou de prometer o que não consegue fazer."
  }
 ]
