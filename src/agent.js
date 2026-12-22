@@ -20,25 +20,24 @@ export const AGENT_LIMITS = {
 };
 
 // Modelo do agente: troca pelo .env (AGENT_MODEL) sem mexer no codigo. Se o
-// modelo novo recusar a chamada (parametro/modelo invalido), o passo e refeito
-// no FALLBACK_MODEL pra ninguem ficar sem resposta.
+// modelo recusar a chamada (parametro/modelo invalido), a pergunta e refeita no
+// FALLBACK_MODEL (Chat Completions, sem raciocinio) pra ninguem ficar sem resposta.
 export const AGENT_MODEL = process.env.AGENT_MODEL || 'gpt-5.4-mini';
 export const FALLBACK_MODEL = 'gpt-4o-mini';
 const REASONING_EFFORT = process.env.AGENT_REASONING_EFFORT || 'low';
+const isReasoningModel = (model) => /^(gpt-5|o\d)/.test(model);
 
 /**
- * Parametros de geracao por familia de modelo. A familia GPT-5 (e o1/o3/o4)
- * pode pensar antes de responder: usa max_completion_tokens (o raciocinio conta
- * nele, por isso o teto maior) e reasoning_effort, e so aceita temperature com
- * reasoning_effort "none". No /v1/chat/completions a OpenAI RECUSA (400
- * "Function tools with reasoning_effort are not supported") qualquer esforco
- * diferente de "none" quando a chamada leva funcoes (tools) — entao com funcoes
- * o esforco e sempre "none"; sem funcoes (resposta final, diario) vale o do .env.
+ * Parametros de geracao no Chat Completions (usado no diario e no fallback).
+ * A familia GPT-5 usa max_completion_tokens e reasoning_effort, e so aceita
+ * temperature com "none". No Chat Completions a OpenAI RECUSA (400 "Function
+ * tools with reasoning_effort are not supported") esforco diferente de "none"
+ * junto com funcoes — por isso o agente usa a API Responses (abaixo).
  */
-export function generationParams(model, { temperature = 0.4, maxTokens = 3000, withTools = false } = {}) {
-  if (/^(gpt-5|o\d)/.test(model)) {
-    const effort = withTools ? 'none' : REASONING_EFFORT;
-    return { reasoning_effort: effort, max_completion_tokens: maxTokens * 3, ...(effort === 'none' ? { temperature } : {}) };
+export function generationParams(model, { temperature = 0.4, maxTokens = 3000, withTools = false, effort = REASONING_EFFORT } = {}) {
+  if (isReasoningModel(model)) {
+    const e = withTools ? 'none' : effort;
+    return { reasoning_effort: e, max_completion_tokens: maxTokens * 3, ...(e === 'none' ? { temperature } : {}) };
   }
   return { temperature, max_tokens: maxTokens };
 }
@@ -50,89 +49,166 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise((_, rej) => (timer = setTimeout(() => rej(new Error('a consulta demorou demais')), ms)))]).finally(() => clearTimeout(timer));
 }
 
+const FORCE_ANSWER = 'Limite de consultas desta pergunta atingido: responda AGORA com o que ja tem, sem chamar mais funcoes e sem inventar o que faltou — se algo ficou sem resposta, diga isso com naturalidade.';
+
+// ---- Adaptadores: o laco e o mesmo, muda so o formato da API ----
+
+// Chat Completions: historico em `messages`, funcoes no formato { type, function }.
+function chatAdapter({ client, model, messages, tools, temperature, maxTokens }) {
+  const msgs = [...messages];
+  return {
+    api: 'chat',
+    async step(mustAnswer) {
+      if (mustAnswer) msgs.push({ role: 'system', content: FORCE_ANSWER });
+      const res = await client.chat.completions.create({
+        model,
+        messages: msgs,
+        ...generationParams(model, { temperature, maxTokens, withTools: !mustAnswer }),
+        ...(mustAnswer ? {} : { tools, tool_choice: 'auto' }),
+      });
+      const u = res.usage;
+      const message = res.choices?.[0]?.message;
+      const calls = (message?.tool_calls || []).map((c) => ({ id: c.id, name: c.function.name, arguments: c.function.arguments }));
+      if (calls.length) msgs.push(message);
+      return { model: res.model || model, inTok: u?.prompt_tokens, cachedTok: u?.prompt_tokens_details?.cached_tokens || 0, outTok: u?.completion_tokens, calls, text: message?.content?.trim() || null };
+    },
+    addResults(results) {
+      for (const r of results) msgs.push({ role: 'tool', tool_call_id: r.id, content: r.content });
+    },
+  };
+}
+
+// Converte o historico do formato chat pro formato da API Responses.
+export function toResponsesInput(messages) {
+  return messages.map((m) => {
+    if (typeof m.content === 'string') return { role: m.role, content: m.content };
+    return {
+      role: m.role,
+      content: m.content.map((part) =>
+        part.type === 'image_url' ? { type: 'input_image', image_url: part.image_url.url, detail: part.image_url.detail || 'auto' } : { type: 'input_text', text: part.text },
+      ),
+    };
+  });
+}
+
+// API Responses: deixa o modelo RACIOCINAR enquanto usa funcoes (no Chat
+// Completions isso e recusado). O raciocinio de cada passo volta junto com as
+// chamadas de funcao (os itens de `output` sao reenviados no `input`).
+function responsesAdapter({ client, model, messages, tools, temperature, maxTokens, effort }) {
+  const input = toResponsesInput(messages);
+  const rtools = tools.map((t) => ({ type: 'function', name: t.function.name, description: t.function.description, parameters: t.function.parameters, strict: false }));
+  const reasoning = isReasoningModel(model);
+  return {
+    api: 'responses',
+    async step(mustAnswer) {
+      if (mustAnswer) input.push({ role: 'system', content: FORCE_ANSWER });
+      const res = await client.responses.create({
+        model,
+        input,
+        tools: rtools,
+        tool_choice: mustAnswer ? 'none' : 'auto',
+        max_output_tokens: maxTokens * 3,
+        // nada fica guardado na OpenAI (mensagens do grupo); o raciocinio volta cifrado pra reenviar no passo seguinte
+        store: false,
+        ...(reasoning ? { reasoning: { effort }, include: ['reasoning.encrypted_content'] } : {}),
+        ...(!reasoning || effort === 'none' ? { temperature } : {}),
+      });
+      const output = res.output || [];
+      const calls = output.filter((o) => o.type === 'function_call').map((o) => ({ id: o.call_id, name: o.name, arguments: o.arguments }));
+      if (calls.length) input.push(...output);
+      const text =
+        res.output_text ??
+        output
+          .filter((o) => o.type === 'message')
+          .flatMap((o) => o.content || [])
+          .filter((c) => c.type === 'output_text')
+          .map((c) => c.text)
+          .join('');
+      const u = res.usage;
+      return { model: res.model || model, inTok: u?.input_tokens, cachedTok: u?.input_tokens_details?.cached_tokens || 0, outTok: u?.output_tokens, calls, text: text?.trim() || null };
+    },
+    addResults(results) {
+      for (const r of results) input.push({ type: 'function_call_output', call_id: r.id, output: r.content });
+    },
+  };
+}
+
 /**
  * Roda o laco do agente. `callTool(name, args)` executa uma funcao e devolve o resultado.
  * Devolve { answer, outcome, steps, costUsd } — outcome: ok | max_steps | cost_cap | empty.
+ * Usa a API Responses (raciocinio + funcoes, esforco `effort`); se o modelo
+ * recusar (400/404), refaz a pergunta inteira no FALLBACK_MODEL pelo Chat Completions.
  * Erros da IA (ex.: limite mensal) sobem pro chamador, mas o traco e gravado antes.
  */
-export async function runAgent({ client, model, messages, tools, callTool, temperature = 0.4, maxTokens = 3000, meta = {}, limits = {} }) {
+export async function runAgent({ client, model, messages, tools, callTool, temperature = 0.4, maxTokens = 3000, effort = REASONING_EFFORT, meta = {}, limits = {} }) {
   const lim = { ...AGENT_LIMITS, ...limits };
   const startedAt = Date.now();
-  const trace = { ts: Math.floor(startedAt / 1000), model, asker: meta.asker || null, question: clip(meta.question, 300), image: meta.image || undefined, outcome: 'ok', steps: [], costUsd: 0, totalMs: 0, answer: null };
+  const trace = { ts: Math.floor(startedAt / 1000), model, effort: isReasoningModel(model) ? effort : undefined, asker: meta.asker || null, question: clip(meta.question, 300), image: meta.image || undefined, outcome: 'ok', steps: [], costUsd: 0, totalMs: 0, answer: null };
   const seen = new Map(); // consulta repetida (mesma funcao+argumentos) reaproveita o resultado
   let costUsd = 0;
-  let forced = null;
 
-  try {
+  const runLoop = async (adapter) => {
+    let forced = null;
     for (let n = 1; n <= lim.maxSteps + 1; n++) {
       const mustAnswer = n > lim.maxSteps || costUsd >= lim.maxCostUsd;
-      if (mustAnswer && !forced) {
-        forced = n > lim.maxSteps ? 'max_steps' : 'cost_cap';
-        messages.push({ role: 'system', content: 'Limite de consultas desta pergunta atingido: responda AGORA com o que ja tem, sem chamar mais funcoes e sem inventar o que faltou — se algo ficou sem resposta, diga isso com naturalidade.' });
-      }
-      const request = (m) =>
-        client.chat.completions.create({
-          model: m,
-          messages,
-          ...generationParams(m, { temperature, maxTokens, withTools: !mustAnswer }),
-          ...(mustAnswer ? {} : { tools, tool_choice: 'auto' }),
-        });
-      let res;
-      try {
-        res = await request(model);
-      } catch (err) {
-        // 400/404 = o modelo configurado nao aceitou (nome errado, parametro novo...): refaz no modelo antigo
-        if (model === FALLBACK_MODEL || ![400, 404].includes(err?.status)) throw err;
-        console.error(`[agente] ${model} recusou a chamada (${err.status}: ${clip(err.message, 160)}); usando ${FALLBACK_MODEL} nesta pergunta`);
-        trace.fallback = clip(err.message, 160);
-        model = FALLBACK_MODEL;
-        res = await request(model);
-      }
-      const u = res.usage;
-      const stepCost = u ? estimateCostUsd(res.model || model, { inTok: u.prompt_tokens, cachedInTok: u.prompt_tokens_details?.cached_tokens || 0, outTok: u.completion_tokens }) || 0 : 0;
+      if (mustAnswer && !forced) forced = n > lim.maxSteps ? 'max_steps' : 'cost_cap';
+      const r = await adapter.step(mustAnswer);
+      const stepCost = r.inTok != null ? estimateCostUsd(r.model, { inTok: r.inTok, cachedInTok: r.cachedTok, outTok: r.outTok }) || 0 : 0;
       costUsd += stepCost;
-      const step = { n, inTok: u?.prompt_tokens ?? null, outTok: u?.completion_tokens ?? null, costUsd: stepCost, tools: [] };
+      const step = { n, inTok: r.inTok ?? null, outTok: r.outTok ?? null, costUsd: stepCost, tools: [] };
       trace.steps.push(step);
 
-      const message = res.choices?.[0]?.message;
-      const calls = mustAnswer ? [] : message?.tool_calls || [];
+      const calls = mustAnswer ? [] : r.calls;
       if (calls.length === 0) {
-        const answer = message?.content?.trim() || null;
-        trace.outcome = forced || (answer ? 'ok' : 'empty');
-        trace.answer = clip(answer, 400);
-        return { answer, outcome: trace.outcome, steps: trace.steps.length, costUsd };
+        trace.outcome = forced || (r.text ? 'ok' : 'empty');
+        trace.answer = clip(r.text, 400);
+        return { answer: r.text, outcome: trace.outcome, steps: trace.steps.length, costUsd };
       }
 
-      messages.push(message);
       const results = await Promise.all(
         calls.map(async (call) => {
-          const name = call.function.name;
           const t0 = Date.now();
           let args = {};
           let result;
           let reused = false;
           try {
-            args = JSON.parse(call.function.arguments || '{}');
-            const key = name + JSON.stringify(args);
+            args = JSON.parse(call.arguments || '{}');
+            const key = call.name + JSON.stringify(args);
             if (seen.has(key)) {
               result = seen.get(key);
               reused = true;
             } else {
-              result = await withTimeout(Promise.resolve(callTool(name, args)), lim.toolTimeoutMs);
+              result = await withTimeout(Promise.resolve(callTool(call.name, args)), lim.toolTimeoutMs);
               seen.set(key, result);
             }
           } catch (err) {
             result = { erro: String(err.message || err) };
           }
-          step.tools.push({ name, args: clip(JSON.stringify(args), 200), ms: Date.now() - t0, erro: result?.erro ? clip(result.erro, 160) : undefined, reused: reused || undefined });
+          step.tools.push({ name: call.name, args: clip(JSON.stringify(args), 200), ms: Date.now() - t0, erro: result?.erro ? clip(result.erro, 160) : undefined, reused: reused || undefined });
           return { id: call.id, content: clip(JSON.stringify(result), lim.maxToolResultChars) };
         }),
       );
-      for (const r of results) messages.push({ role: 'tool', tool_call_id: r.id, content: r.content });
+      adapter.addResults(results);
     }
     // inalcancavel na pratica (o ultimo passo nunca tem funcoes), mas nao deixa o laco acabar mudo
     trace.outcome = 'empty';
     return { answer: null, outcome: 'empty', steps: trace.steps.length, costUsd };
+  };
+
+  try {
+    const useResponses = typeof client.responses?.create === 'function' && process.env.AGENT_API !== 'chat';
+    const opts = { client, model, messages, tools, temperature, maxTokens, effort };
+    try {
+      return await runLoop(useResponses ? responsesAdapter(opts) : chatAdapter(opts));
+    } catch (err) {
+      // 400/404 = o modelo configurado nao aceitou (nome errado, parametro novo...): refaz no modelo antigo
+      if (model === FALLBACK_MODEL || ![400, 404].includes(err?.status)) throw err;
+      console.error(`[agente] ${model} recusou a chamada (${err.status}: ${clip(err.message, 160)}); usando ${FALLBACK_MODEL} nesta pergunta`);
+      trace.fallback = clip(err.message, 160);
+      trace.model = FALLBACK_MODEL;
+      seen.clear();
+      return await runLoop(chatAdapter({ ...opts, model: FALLBACK_MODEL }));
+    }
   } catch (err) {
     trace.outcome = err?.code === 'AI_BUDGET_EXCEEDED' ? 'budget' : 'error';
     trace.error = clip(err?.message || err, 200);

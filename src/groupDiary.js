@@ -105,7 +105,7 @@ export const DIARY_TOOLS = [
       description:
         'Le o DIARIO do grupo: um resumo por dia (assuntos, quem participou, combinados, links, tretas), gerado toda madrugada. ' +
         'Use pra perguntas sobre periodos ("resume a semana", "o que rolou ontem", "quando combinamos X", "qual foi o assunto do mes"). ' +
-        `Ate ${DIARY_LIMITS.maxDaysPerQuery} dias por consulta. Pra detalhes ou citacoes exatas, complete com buscar_mensagens/ler_trecho.`,
+        `Ate ${DIARY_LIMITS.maxDaysPerQuery} dias por consulta (numa tarefa agendada, o periodo todo de uma vez). Pra detalhes ou citacoes exatas, complete com buscar_mensagens/ler_trecho.`,
       parameters: {
         type: 'object',
         properties: {
@@ -118,17 +118,17 @@ export const DIARY_TOOLS = [
   },
 ];
 
-export function consultarDiario(groupJid, { desde, ate } = {}) {
+export function consultarDiario(groupJid, { desde, ate } = {}, { maxDays = DIARY_LIMITS.maxDaysPerQuery } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(desde))) return { erro: 'desde invalido (use YYYY-MM-DD)' };
   const fim = ate && /^\d{4}-\d{2}-\d{2}$/.test(ate) ? ate : desde;
   const dias = getDiary(groupJid, desde, fim);
-  const truncado = dias.length > DIARY_LIMITS.maxDaysPerQuery;
-  const shown = truncado ? dias.slice(-DIARY_LIMITS.maxDaysPerQuery) : dias;
+  const truncado = dias.length > maxDays;
+  const shown = truncado ? dias.slice(-maxDays) : dias;
   return {
     desde,
     ate: fim,
     dias: shown.map((d) => ({ data: d.data, mensagens: d.mensagens, resumo: d.resumo })),
-    ...(truncado ? { obs: `periodo longo: mostrando so os ultimos ${DIARY_LIMITS.maxDaysPerQuery} dias` } : {}),
+    ...(truncado ? { obs: `periodo longo: mostrando so os ultimos ${maxDays} dias` } : {}),
     ...(dias.length === 0 ? { obs: 'nao tenho diario desse periodo (o diario comecou a ser escrito recentemente); use buscar_mensagens' } : {}),
   };
 }

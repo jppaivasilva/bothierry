@@ -35,7 +35,7 @@ const termRegex = (t) => new RegExp(`(^|[^\\p{L}\\p{N}])${t.replace(/[.*+?^${}()
  * mais termos). Filtros: pessoa (via matchesName), periodo (YYYY-MM-DD).
  * Devolve as mais recentes primeiro, ate maxHits, com o total e quantas por pessoa.
  */
-export function buscarMensagens(records, { texto, nome = null, desde = null, ate = null } = {}, { matchesName = () => true } = {}) {
+export function buscarMensagens(records, { texto, nome = null, desde = null, ate = null } = {}, { matchesName = () => true, maxHits = SEARCH_LIMITS.maxHits } = {}) {
   const terms = parseTerms(texto);
   if (terms.length === 0) return { erro: 'diga o que procurar (uma ou mais palavras)' };
   const regs = terms.map(termRegex);
@@ -63,14 +63,14 @@ export function buscarMensagens(records, { texto, nome = null, desde = null, ate
     porPessoa[k] = (porPessoa[k] || 0) + 1;
   }
   const first = hits.reduce((a, b) => (!a || b.r.timestamp < a.r.timestamp ? b : a), null)?.r;
-  const shown = hits.slice(0, SEARCH_LIMITS.maxHits).map((s) => s.r).sort((a, b) => b.timestamp - a.timestamp);
+  const shown = hits.slice(0, maxHits).map((s) => s.r).sort((a, b) => b.timestamp - a.timestamp);
   return {
     termos: terms,
     total: hits.length,
     ...(parcial ? { obs: 'nenhuma mensagem tinha todos os termos; mostrando as que tem quase todos' } : {}),
     primeira: first ? `${first.messageDate} ${hhmm(first.timestamp)}` : null,
     por_pessoa: porPessoa,
-    truncado: hits.length > SEARCH_LIMITS.maxHits,
+    truncado: hits.length > maxHits,
     mensagens: shown.map(row),
   };
 }

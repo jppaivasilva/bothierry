@@ -85,6 +85,14 @@ test('answerDataQuestion em modo tarefa: regras de tarefa, sem funcoes de agenda
   assert.ok(TASK_LIMITS.maxSteps > 8);
 });
 
+test('tarefa via Responses usa o esforco das tarefas (medium) e o modelo de TASK_MODEL', async () => {
+  let req;
+  const client = { responses: { create: async (r) => ((req ??= r), { model: r.model, output_text: 'ok', output: [] }) }, chat: { completions: { create: async () => assert.fail('chat') } } };
+  await answerDataQuestion(client, G, '', { asker: 'JP', askerJid: JP, task: { id: 1, nome: 'JP', createdTs: 1, pedido: 'premiacao' } });
+  assert.deepEqual(req.reasoning, { effort: 'medium' });
+  assert.ok(!req.tools.some((t) => t.name === 'agendar_tarefa'));
+});
+
 test('prompt normal: regra das promessas e agendar_tarefa disponivel', async () => {
   let req;
   const client = { chat: { completions: { create: async (r) => ((req ??= r), { choices: [{ message: { role: 'assistant', content: 'ok' } }] }) } } };

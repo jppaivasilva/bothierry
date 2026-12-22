@@ -21,7 +21,8 @@ if (!process.env.OPENAI_API_KEY) {
   console.error('OPENAI_API_KEY nao configurada no .env.');
   process.exit(1);
 }
-process.env.AGENT_MODEL = model; // lido pelo agent.js na importacao
+process.env.AGENT_MODEL = model; // lido na importacao (versoes antigas usam o do agente)
+process.env.TASK_MODEL = model; // modelo das tarefas
 
 const ROOT = process.cwd();
 const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
@@ -44,17 +45,31 @@ const PRICES = {
 
 const usage = { calls: 0, inTok: 0, cachedTok: 0, outTok: 0, models: new Set(), tools: [] };
 const client = trackOpenAIUsage(new OpenAI({ apiKey: process.env.OPENAI_API_KEY }));
-const create = client.chat.completions.create.bind(client.chat.completions);
-client.chat.completions.create = async (req) => {
-  const res = await create(req);
+// Soma o consumo das duas APIs (Chat Completions e Responses).
+const count = (res, req, inTok, cachedTok, outTok, calls) => {
   usage.calls++;
   usage.models.add(res.model || req.model);
-  usage.inTok += res.usage?.prompt_tokens || 0;
-  usage.cachedTok += res.usage?.prompt_tokens_details?.cached_tokens || 0;
-  usage.outTok += res.usage?.completion_tokens || 0;
-  for (const c of res.choices?.[0]?.message?.tool_calls || []) usage.tools.push(`${c.function.name}(${c.function.arguments.slice(0, 80)})`);
+  usage.inTok += inTok || 0;
+  usage.cachedTok += cachedTok || 0;
+  usage.outTok += outTok || 0;
+  for (const c of calls) usage.tools.push(`${c.name}(${String(c.arguments).slice(0, 80)})`);
+};
+const chatCreate = client.chat.completions.create.bind(client.chat.completions);
+client.chat.completions.create = async (req) => {
+  const res = await chatCreate(req);
+  const u = res.usage || {};
+  count(res, req, u.prompt_tokens, u.prompt_tokens_details?.cached_tokens, u.completion_tokens, (res.choices?.[0]?.message?.tool_calls || []).map((c) => c.function));
   return res;
 };
+if (client.responses?.create) {
+  const respCreate = client.responses.create.bind(client.responses);
+  client.responses.create = async (req) => {
+    const res = await respCreate(req);
+    const u = res.usage || {};
+    count(res, req, u.input_tokens, u.input_tokens_details?.cached_tokens, u.output_tokens, (res.output || []).filter((o) => o.type === 'function_call'));
+    return res;
+  };
+}
 
 const groupJid = getMainGroupJid();
 if (!groupJid) {

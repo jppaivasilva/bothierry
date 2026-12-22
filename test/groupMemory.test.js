@@ -125,3 +125,42 @@ test('runAgent: se o modelo novo recusar (400), refaz no gpt-4o-mini', async () 
   assert.deepEqual(models, ['gpt-5.4-mini', 'gpt-4o-mini']);
   fs.rmSync(base, { recursive: true, force: true });
 });
+
+test('runAgent via API Responses: raciocinio junto com funcoes, resultados voltam como function_call_output', async () => {
+  const reqs = [];
+  const client = {
+    chat: { completions: { create: async () => assert.fail('nao deveria usar o chat') } },
+    responses: {
+      create: async (req) => {
+        reqs.push(structuredClone(req));
+        if (reqs.length === 1) {
+          return { model: 'gpt-5.4-mini', usage: { input_tokens: 100, output_tokens: 20 }, output: [{ type: 'reasoning', id: 'rs_1', summary: [] }, { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'f', arguments: '{"x":1}' }] };
+        }
+        return { model: 'gpt-5.4-mini', usage: { input_tokens: 150, output_tokens: 30 }, output_text: 'pronto', output: [] };
+      },
+    },
+  };
+  const tools = [{ type: 'function', function: { name: 'f', description: 'faz f', parameters: { type: 'object', properties: { x: { type: 'integer' } } } } }];
+  const r = await runAgent({ client, model: 'gpt-5.4-mini', effort: 'medium', messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: [{ type: 'text', text: 'oi' }, { type: 'image_url', image_url: { url: 'data:x' } }] }], tools, callTool: (_n, a) => ({ dobro: a.x * 2 }) });
+  assert.equal(r.answer, 'pronto');
+  assert.deepEqual(reqs[0].reasoning, { effort: 'medium' }, 'raciocina mesmo com funcoes');
+  assert.equal(reqs[0].temperature, undefined);
+  assert.equal(reqs[0].store, false);
+  assert.deepEqual(reqs[0].include, ['reasoning.encrypted_content']);
+  assert.deepEqual(reqs[0].tools[0], { type: 'function', name: 'f', description: 'faz f', parameters: tools[0].function.parameters, strict: false });
+  assert.deepEqual(reqs[0].input[1].content[1], { type: 'input_image', image_url: 'data:x', detail: 'auto' });
+  const last = reqs[1].input;
+  assert.equal(last.at(-3).type, 'reasoning', 'o raciocinio volta junto');
+  assert.equal(last.at(-2).type, 'function_call');
+  assert.deepEqual(last.at(-1), { type: 'function_call_output', call_id: 'call_1', output: '{"dobro":2}' });
+  assert.ok(r.costUsd > 0);
+});
+
+test('runAgent: Responses recusou (400) -> refaz pelo chat no gpt-4o-mini', async () => {
+  const client = {
+    responses: { create: async () => { throw Object.assign(new Error('bad'), { status: 400 }); } },
+    chat: { completions: { create: async (req) => ({ model: req.model, choices: [{ message: { role: 'assistant', content: `oi do ${req.model}` } }] }) } },
+  };
+  const r = await runAgent({ client, model: 'gpt-5.4-mini', messages: [{ role: 'user', content: 'oi' }], tools: [], callTool: () => ({}) });
+  assert.equal(r.answer, 'oi do gpt-4o-mini');
+});
