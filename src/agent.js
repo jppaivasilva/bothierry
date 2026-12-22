@@ -28,13 +28,16 @@ const REASONING_EFFORT = process.env.AGENT_REASONING_EFFORT || 'low';
 
 /**
  * Parametros de geracao por familia de modelo. A familia GPT-5 (e o1/o3/o4)
- * pensa antes de responder: usa max_completion_tokens (o raciocinio conta nele,
- * por isso o teto maior) e reasoning_effort, e so aceita temperature com
- * reasoning_effort "none".
+ * pode pensar antes de responder: usa max_completion_tokens (o raciocinio conta
+ * nele, por isso o teto maior) e reasoning_effort, e so aceita temperature com
+ * reasoning_effort "none". No /v1/chat/completions a OpenAI RECUSA (400
+ * "Function tools with reasoning_effort are not supported") qualquer esforco
+ * diferente de "none" quando a chamada leva funcoes (tools) — entao com funcoes
+ * o esforco e sempre "none"; sem funcoes (resposta final, diario) vale o do .env.
  */
-export function generationParams(model, { temperature = 0.4, maxTokens = 3000 } = {}) {
+export function generationParams(model, { temperature = 0.4, maxTokens = 3000, withTools = false } = {}) {
   if (/^(gpt-5|o\d)/.test(model)) {
-    const effort = REASONING_EFFORT;
+    const effort = withTools ? 'none' : REASONING_EFFORT;
     return { reasoning_effort: effort, max_completion_tokens: maxTokens * 3, ...(effort === 'none' ? { temperature } : {}) };
   }
   return { temperature, max_tokens: maxTokens };
@@ -71,7 +74,7 @@ export async function runAgent({ client, model, messages, tools, callTool, tempe
         client.chat.completions.create({
           model: m,
           messages,
-          ...generationParams(m, { temperature, maxTokens }),
+          ...generationParams(m, { temperature, maxTokens, withTools: !mustAnswer }),
           ...(mustAnswer ? {} : { tools, tool_choice: 'auto' }),
         });
       let res;

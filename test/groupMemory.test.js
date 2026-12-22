@@ -81,6 +81,30 @@ test('generationParams: gpt-5 pensa (sem temperature), modelos antigos mantem te
   assert.equal(p.temperature, undefined);
   assert.equal(p.max_completion_tokens, 300);
   assert.equal(p.reasoning_effort, 'low');
+  // com funcoes o chat completions so aceita "none" (senao 400)
+  assert.deepEqual(generationParams('gpt-5.4-mini', { temperature: 0.4, maxTokens: 100, withTools: true }), { reasoning_effort: 'none', max_completion_tokens: 300, temperature: 0.4 });
+});
+
+test('runAgent: chamada com funcoes vai com reasoning_effort none; a resposta forcada sem funcoes usa o do .env', async () => {
+  const reqs = [];
+  const client = {
+    chat: {
+      completions: {
+        create: async (req) => {
+          reqs.push(req);
+          if (req.tools && req.reasoning_effort !== 'none') throw Object.assign(new Error('Function tools with reasoning_effort are not supported'), { status: 400 });
+          return { model: req.model, choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'c' + reqs.length, type: 'function', function: { name: 'f', arguments: JSON.stringify({ n: reqs.length }) } }] } }] };
+        },
+      },
+    },
+  };
+  const tools = [{ type: 'function', function: { name: 'f', parameters: { type: 'object', properties: {} } } }];
+  await runAgent({ client, model: 'gpt-5.4-mini', messages: [{ role: 'user', content: 'oi' }], tools, callTool: () => ({ ok: true }), limits: { maxSteps: 1 } });
+  assert.equal(reqs[0].model, 'gpt-5.4-mini', 'nao caiu pro gpt-4o-mini');
+  assert.equal(reqs[0].reasoning_effort, 'none');
+  assert.equal(reqs.at(-1).tools, undefined);
+  assert.equal(reqs.at(-1).reasoning_effort, 'low');
+  assert.ok(reqs.every((r) => r.model === 'gpt-5.4-mini'));
 });
 
 test('runAgent: se o modelo novo recusar (400), refaz no gpt-4o-mini', async () => {
