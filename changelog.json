@@ -506,7 +506,7 @@
  },
  {
   "pr": 106,
-  "titulo": "Áudios conversando com o bot",
-  "resumo": "Dá pra pedir pro @Bothierry renomear um áudio salvo (\"muda o nome do áudio tapa pra tapao\"), tocar um áudio (\"toca o áudio do grito\") ou salvar um áudio respondendo ele (\"salva esse como bomdia\"), sem precisar de comando."
+  "titulo": "Bot mais esperto: áudios conversando, histórico inteiro e diário do grupo",
+  "resumo": "O @Bothierry agora roda num modelo mais novo (gpt-5.4-mini) e enxerga o histórico inteiro do grupo: dá pra perguntar \"quando falaram do show?\" ou \"o que o Bruno disse sobre o jogo novo?\". Toda madrugada ele escreve um diário com o resumo do dia, então também responde \"resume a semana\" ou \"quando combinamos o churrasco?\". E mexe nos áudios conversando: renomear (\"muda o nome do áudio tapa pra tapao\"), tocar (\"toca o áudio do grito\") ou salvar respondendo um áudio (\"salva esse como bomdia\")."
  }
 ]

@@ -1,9 +1,9 @@
 // Todas as tarefas agendadas (node-cron) do bot.
 
-import { TIMEZONE, ARCHIVE_HOUR, BIRTHDAY_CHECK_HOUR, botState, MORNING_HOUR, getBrasiliaNow, EVENING_HOUR, findMainGroupJid } from './shared.js';
+import { TIMEZONE, ARCHIVE_HOUR, BIRTHDAY_CHECK_HOUR, botState, MORNING_HOUR, getBrasiliaNow, EVENING_HOUR, findMainGroupJid, getOpenAIClient } from './shared.js';
 import cron from 'node-cron';
 import { recordCronRun, pruneOldMetrics, recordSystemStats } from '../metrics.js';
-import { archiveOldMessages, loadSeenMessageIds, getMainGroupJid, getRecentSenderJids } from '../db.js';
+import { archiveOldMessages, loadSeenMessageIds, getMainGroupJid, getRecentSenderJids, getAllRecordsForGroup } from '../db.js';
 import { seenMessageIds } from './messageHandler.js';
 import { checkAndSendBirthdays, syncGroupNameForBirthdays } from './birthdayFlow.js';
 import { checkAndUpdateThemeAvatar } from './avatarTheme.js';
@@ -18,6 +18,7 @@ import { checkAppleUpdates } from './appleUpdatesFlow.js';
 import { LIGHT_BILL_FIRST_DAY, LIGHT_BILL_HOUR } from '../lightBill.js';
 import { runBackup } from '../backup.js';
 import { syncAvatars } from '../avatars.js';
+import { catchUpDiary, previousDates } from '../groupDiary.js';
 
 // Opcoes compartilhadas por todos os crons. O node-cron v4 so tolera 1s de
 // atraso por padrao — se o timer disparar mais tarde que isso (ex: PC/processo
@@ -255,6 +256,24 @@ cron.schedule(
       console.log(`[avatares] Sincronizadas ${updated}/${total} fotos de perfil.`);
     } catch (err) {
       console.error('Erro ao sincronizar fotos de perfil (cron):', err);
+    }
+  },
+  CRON_OPTIONS
+);
+
+// Diario do grupo (src/groupDiary.js): 00h30 resume o dia anterior; se o bot
+// ficou fora do ar, completa os ultimos 3 dias que faltarem. Nao precisa do WhatsApp.
+cron.schedule(
+  '30 0 * * *',
+  async () => {
+    recordCronRun('diario');
+    const client = getOpenAIClient();
+    const groupJid = getMainGroupJid();
+    if (!client || !groupJid) return;
+    try {
+      await catchUpDiary(client, groupJid, getAllRecordsForGroup(groupJid), previousDates(3), { log: console.log });
+    } catch (err) {
+      console.error('Erro ao escrever o diario do grupo (cron):', err?.message || err);
     }
   },
   CRON_OPTIONS

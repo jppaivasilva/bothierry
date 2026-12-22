@@ -13,11 +13,32 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRACE_FILE = process.env.AGENT_TRACES_FILE || path.join(__dirname, '..', 'agent_traces.jsonl');
 
 export const AGENT_LIMITS = {
-  maxSteps: 5, // rodadas de funcoes antes de ser obrigado a responder
-  maxCostUsd: 0.05, // gasto estimado por pergunta; passou, responde com o que tem
+  maxSteps: 8, // rodadas de funcoes antes de ser obrigado a responder
+  maxCostUsd: 0.1, // gasto estimado por pergunta; passou, responde com o que tem
   toolTimeoutMs: 20_000,
   maxToolResultChars: 12_000,
 };
+
+// Modelo do agente: troca pelo .env (AGENT_MODEL) sem mexer no codigo. Se o
+// modelo novo recusar a chamada (parametro/modelo invalido), o passo e refeito
+// no FALLBACK_MODEL pra ninguem ficar sem resposta.
+export const AGENT_MODEL = process.env.AGENT_MODEL || 'gpt-5.4-mini';
+export const FALLBACK_MODEL = 'gpt-4o-mini';
+const REASONING_EFFORT = process.env.AGENT_REASONING_EFFORT || 'low';
+
+/**
+ * Parametros de geracao por familia de modelo. A familia GPT-5 (e o1/o3/o4)
+ * pensa antes de responder: usa max_completion_tokens (o raciocinio conta nele,
+ * por isso o teto maior) e reasoning_effort, e so aceita temperature com
+ * reasoning_effort "none".
+ */
+export function generationParams(model, { temperature = 0.4, maxTokens = 3000 } = {}) {
+  if (/^(gpt-5|o\d)/.test(model)) {
+    const effort = REASONING_EFFORT;
+    return { reasoning_effort: effort, max_completion_tokens: maxTokens * 3, ...(effort === 'none' ? { temperature } : {}) };
+  }
+  return { temperature, max_tokens: maxTokens };
+}
 
 const clip = (v, n) => (v == null ? v : String(v).length > n ? String(v).slice(0, n) + '…' : String(v));
 
@@ -34,7 +55,7 @@ function withTimeout(promise, ms) {
 export async function runAgent({ client, model, messages, tools, callTool, temperature = 0.4, maxTokens = 3000, meta = {}, limits = {} }) {
   const lim = { ...AGENT_LIMITS, ...limits };
   const startedAt = Date.now();
-  const trace = { ts: Math.floor(startedAt / 1000), asker: meta.asker || null, question: clip(meta.question, 300), image: meta.image || undefined, outcome: 'ok', steps: [], costUsd: 0, totalMs: 0, answer: null };
+  const trace = { ts: Math.floor(startedAt / 1000), model, asker: meta.asker || null, question: clip(meta.question, 300), image: meta.image || undefined, outcome: 'ok', steps: [], costUsd: 0, totalMs: 0, answer: null };
   const seen = new Map(); // consulta repetida (mesma funcao+argumentos) reaproveita o resultado
   let costUsd = 0;
   let forced = null;
@@ -46,13 +67,24 @@ export async function runAgent({ client, model, messages, tools, callTool, tempe
         forced = n > lim.maxSteps ? 'max_steps' : 'cost_cap';
         messages.push({ role: 'system', content: 'Limite de consultas desta pergunta atingido: responda AGORA com o que ja tem, sem chamar mais funcoes e sem inventar o que faltou — se algo ficou sem resposta, diga isso com naturalidade.' });
       }
-      const res = await client.chat.completions.create({
-        model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-        ...(mustAnswer ? {} : { tools, tool_choice: 'auto' }),
-      });
+      const request = (m) =>
+        client.chat.completions.create({
+          model: m,
+          messages,
+          ...generationParams(m, { temperature, maxTokens }),
+          ...(mustAnswer ? {} : { tools, tool_choice: 'auto' }),
+        });
+      let res;
+      try {
+        res = await request(model);
+      } catch (err) {
+        // 400/404 = o modelo configurado nao aceitou (nome errado, parametro novo...): refaz no modelo antigo
+        if (model === FALLBACK_MODEL || ![400, 404].includes(err?.status)) throw err;
+        console.error(`[agente] ${model} recusou a chamada (${err.status}: ${clip(err.message, 160)}); usando ${FALLBACK_MODEL} nesta pergunta`);
+        trace.fallback = clip(err.message, 160);
+        model = FALLBACK_MODEL;
+        res = await request(model);
+      }
       const u = res.usage;
       const stepCost = u ? estimateCostUsd(res.model || model, { inTok: u.prompt_tokens, cachedInTok: u.prompt_tokens_details?.cached_tokens || 0, outTok: u.completion_tokens }) || 0 : 0;
       costUsd += stepCost;

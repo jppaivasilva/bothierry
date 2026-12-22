@@ -45,7 +45,7 @@ flowchart LR
     end
 
     subgraph Ext["🌐 APIs externas"]
-        OAI["OpenAI<br/>(GPT-4o mini, Whisper, imagens)"]
+        OAI["OpenAI<br/>(GPT-5.4 mini, GPT-4o mini, Whisper, imagens)"]
         OTH["Tavily · Yahoo Finance · football-data<br/>Open-Meteo · RSS (G1, IGN, Canaltech)<br/>BrasilAPI · TSE"]
     end
 
@@ -108,7 +108,7 @@ Há três papéis no painel: **viewer** (login comum), **member** (entrou pelo l
 
 ![Fluxograma de uma pergunta ao bot: handler enfileira, fila de IA, prompt com memória e diário, laço do agente com funções, resposta e fila de envio em reply](docs/fluxo-agente.png)
 
-O agente roda em **laço**: a IA chama funções, olha o resultado e decide se precisa de outra, até ter o que responder. Proteções: no máximo **5 passos** e ~**US$ 0,05 por pergunta** (passou, é obrigada a responder com o que tem), consulta repetida reaproveita o resultado, timeout por função, e **trava mensal de gasto** (padrão US$ 10, `AI_MONTHLY_BUDGET_USD`). Dado que muda (cotação, tempo, placar, notícia) **só vem de função**, nunca da cabeça da IA; sem fonte, ela diz que não conseguiu buscar. Cada pergunta deixa um **traço** (passos, funções, custo, erros) na aba **Agente** do painel.
+O agente roda em **laço**: a IA chama funções, olha o resultado e decide se precisa de outra, até ter o que responder. Roda no **gpt-5.4-mini** (troca pelo `.env`, `AGENT_MODEL`). Proteções: no máximo **8 passos** e ~**US$ 0,10 por pergunta** (passou, é obrigada a responder com o que tem), consulta repetida reaproveita o resultado, timeout por função, e **trava mensal de gasto** (padrão US$ 10, `AI_MONTHLY_BUDGET_USD`). Dado que muda (cotação, tempo, placar, notícia) **só vem de função**, nunca da cabeça da IA; sem fonte, ela diz que não conseguiu buscar. Cada pergunta deixa um **traço** (passos, funções, custo, erros) na aba **Agente** do painel.
 
 ### 3.5. Fila de respostas e envio confiável
 
@@ -154,7 +154,9 @@ Tudo em `src/` (JavaScript, módulos ES):
 | `rules.js` | Regras do grupo (`regras/*.txt`) |
 | `persona.js` | A **voz do Bothierry** (primeira pessoa, descontraído, amigo do grupo), usada nos prompts da IA (perguntas, `!resumo`). As frases fixas do bot seguem o mesmo tom — ao escrever uma nova, fale como "eu" |
 | `dataQuestions.js` | **Entrada do agente**: monta o prompt (persona, memória da pessoa, diário do bot, hora/calendário, regras de dado ao vivo e de honestidade), junta as funções (dados do grupo + as dos módulos abaixo) e chama o `agent.js`. Falar com o bot = marcar ou **responder a uma mensagem dele** (no máximo 1 vez a cada 15 s por pessoa; resposta sem marcar só vira conversa a partir de 8 letras, e se for xingamento o bot devolve "teu cu" sem contar para a expulsão — o insulto *com marcação* segue o fluxo de avisos/expulsão) |
-| `agent.js` | **Laço do agente**: a IA encadeia funções (até 5 passos, ~US$ 0,05 por pergunta, consulta repetida reaproveitada, timeout por função) e cada pergunta grava um **traço** em `agent_traces.jsonl` pra aba Agente |
+| `groupSearch.js` | Busca no histórico inteiro pro agente: `buscar_mensagens` (por assunto, pessoa e período, sem acento) e `ler_trecho` (a conversa em volta de um momento) |
+| `groupDiary.js` | **Diário do grupo**: resumo de cada dia pela IA (`group_diary.json`), escrito toda madrugada; o agente lê com `consultar_diario` |
+| `agent.js` | **Laço do agente**: a IA encadeia funções (modelo em `AGENT_MODEL`, padrão gpt-5.4-mini, com volta automática pro gpt-4o-mini se o modelo recusar; até 8 passos, ~US$ 0,10 por pergunta, consulta repetida reaproveitada, timeout por função) e cada pergunta grava um **traço** em `agent_traces.jsonl` pra aba Agente |
 | `liveData.js` | Funções de **dado ao vivo**: `cotacao` (Yahoo Finance), `previsao_tempo` (Open-Meteo, qualquer cidade), `jogos_futebol` (football-data.org) e `noticias` (IGN/Canaltech/G1), com cache curto e timeout |
 | `research.js` | `buscar_web` (Tavily) e `ler_link`; conteúdo da web é tratado como **externo e não confiável**; teto diário de buscas |
 | `memory.js` · `conversation.js` | **Memória**: fatos de longo prazo por pessoa e do grupo (com regras de privacidade no código) e conversa recente de cada pessoa (20 min, só em RAM) |
@@ -218,6 +220,7 @@ Tudo em arquivos na pasta do projeto, **na VM** (a maioria está no `.gitignore`
 | `scheduled_messages.json` | mensagens agendadas pontuais | não |
 | `agent_traces.jsonl` | traço de cada pergunta ao agente (passos, funções, custo, erros; últimas ~500) | não |
 | `agent_memory.json` | memória de longo prazo (fatos por pessoa e do grupo) | não |
+| `group_diary.json` | diário do grupo: um resumo por dia, escrito pela IA às 00h30 | não |
 | `reminders.json` | lembretes pendentes | não |
 | `ai_queue.json` | fila das perguntas ao bot (pendentes e as últimas 200 concluídas) | não |
 | `bot_actions.jsonl` | diário do que o bot fez e do que aconteceu no grupo (avisos, expulsões, entradas/saídas) | não |
@@ -245,6 +248,7 @@ Todas dentro do processo do bot (`node-cron`, fuso `America/Sao_Paulo`, tolerân
 | a cada 5 min | grava CPU/memória/disco da VM (`metrics.jsonl`) |
 | a cada 10 min | apuração de eleição (só em dia de votação) |
 | 00:01 | sincroniza o nome do grupo (reverte renomeações do dia anterior) |
+| 00:30 | **diário do grupo**: a IA resume o dia anterior (completa até 3 dias que faltarem se o bot ficou fora do ar) |
 | 03:00 | arquiva mensagens antigas e poda métricas |
 | 03:30 | troca a foto do bot se o tema mudou; sincroniza fotos de perfil |
 | 03:40 | **backup**: completo em `backups/` (7 mais recentes) + no Google Drive o diário (15 dias), o mensal e o histórico de mensagens (veja [Backup e restauração](#backup-e-restauração)) |
@@ -266,7 +270,8 @@ Além disso, ao conectar o bot checa aniversário, nome do grupo, tema da foto e
 | Serviço | Pra quê | Chave? |
 | --- | --- | --- |
 | **WhatsApp** (via Baileys) | receber/enviar mensagens, renomear grupo, fotos | sessão em `auth_info/` |
-| **OpenAI** — `gpt-4o-mini` | `!resumo`, regra do iPhone, insultos ao bot, perguntas sobre dados, escolher o tema da foto do grupo a partir da notícia | `OPENAI_API_KEY` |
+| **OpenAI** — `gpt-5.4-mini` | perguntas ao bot (agente) e diário do grupo | `OPENAI_API_KEY` |
+| **OpenAI** — `gpt-4o-mini` | `!resumo`, regra do iPhone, insultos ao bot, escolher o tema da foto do grupo a partir da notícia | `OPENAI_API_KEY` |
 | **OpenAI** — `whisper-1` | `!transcrever` | `OPENAI_API_KEY` |
 | **OpenAI** — `gpt-image-1.5` (troca por `OPENAI_IMAGE_MODEL`) | edição da foto do grupo/bot (o item mais caro do bot) | `OPENAI_API_KEY` |
 | **Tavily** | busca na web e leitura de links pelo agente | `TAVILY_API_KEY` (grátis) |
@@ -301,6 +306,9 @@ Arquivo `.env` na raiz do projeto, **só na VM** (nunca no git). O PM2 o carrega
 | `LIGHT_BILL_JID` | número (ex.: `5513999999999`) ou JID de quem leva o lembrete da conta de luz; o bot acha o participante do grupo com esse número (funciona em grupo com LID). Sem ela, procura o Daniel Guimarães pelo nome no histórico do grupo |
 | `APPLE_UPDATES_JID` | pra onde vai o aviso de atualização da Apple: JID de grupo ou número (ex.: `5513999999999`). Sem ela, vai pro grupo principal |
 | `DASHBOARD_HOST` | `127.0.0.1` faz o painel responder só localmente (acesso de fora só pelo túnel) |
+| `AGENT_MODEL` | modelo do agente (padrão `gpt-5.4-mini`). Se o modelo recusar a chamada, a pergunta é refeita no `gpt-4o-mini` |
+| `AGENT_REASONING_EFFORT` | quanto o modelo pensa antes de responder (`none`, `low`, `medium`, `high`; padrão `low`) |
+| `DIARY_MODEL` | modelo do diário do grupo (padrão: o mesmo do agente) |
 | `AI_MONTHLY_BUDGET_USD` | teto mensal de gasto com IA (padrão `10`; `0` desliga). Passou, a IA pausa até o dia 1º |
 | `TAVILY_API_KEY` | busca na web e leitura de links (opcional) |
 | `FOOTBALL_DATA_API_KEY` | placares de futebol (opcional) |
@@ -383,7 +391,7 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 | `!resumosemanal` *(oculto)* | manda o resumo semanal (cartão) só no grupo onde for digitado |
 | `!testaraniversario [nome]` *(oculto)* | manda o cartão de aniversário só no grupo onde for digitado (do nome informado, ou do próximo aniversariante) |
 
-**Falar com o bot:** mencione **@Bothierry** (ou responda a uma mensagem dele). Exemplos: "quantas vezes o Fulano ficou no top 3?", "quanto tá o dólar?", "previsão pra Santos amanhã", "como foi o jogo do Palmeiras?", "me lembra sexta às 20h de comprar o ingresso", "lembra que meu time é o Santos", "por que você tirou o Guima do grupo?", "muda o nome do áudio tapa pra tapao", "toca o áudio do grito", ou uma foto com "@Bothierry o que é isso?". Ele responde em *reply* na sua mensagem. Dado do grupo, cotação, tempo, placar e notícia vêm **de funções reais**, nunca da cabeça da IA (veja [3.4](#34-uma-pergunta-ao-bot-agente-de-ia)).
+**Falar com o bot:** mencione **@Bothierry** (ou responda a uma mensagem dele). Exemplos: "quantas vezes o Fulano ficou no top 3?", "quanto tá o dólar?", "previsão pra Santos amanhã", "como foi o jogo do Palmeiras?", "me lembra sexta às 20h de comprar o ingresso", "lembra que meu time é o Santos", "por que você tirou o Guima do grupo?", "muda o nome do áudio tapa pra tapao", "toca o áudio do grito", "quando falaram do show?", "resume a semana", ou uma foto com "@Bothierry o que é isso?". Ele responde em *reply* na sua mensagem. Dado do grupo, cotação, tempo, placar e notícia vêm **de funções reais**, nunca da cabeça da IA (veja [3.4](#34-uma-pergunta-ao-bot-agente-de-ia)).
 
 ### Detalhes do agente de IA e dos recursos do bot
 
@@ -393,11 +401,13 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 
 **Fila de respostas e envio confiável (`src/bot/reliableSend.js`, `aiQueue.js`, `aiJobs.js`):** (1) *Envio confiável* — todo `sock.sendMessage` do bot passa por uma fila única com intervalo mínimo de 0,7 s; usa sempre o socket **conectado na hora** (não o que existia quando a mensagem chegou), espera até 4 min a reconexão e reenvia sozinho em erro passageiro (conexão fechada, timeout, rede), falhando na hora só em erro definitivo (sem permissão, conteúdo inválido). (2) *Fila das perguntas ao bot* — o handler só enfileira e segue; no máximo 3 perguntas processadas ao mesmo tempo, uma por pessoa por vez, em ordem de chegada (até 3 pendentes por pessoa e 100 no total; acima disso o bot avisa); persistida em `ai_queue.json`, então se o bot cair/reiniciar as pendentes voltam; pergunta com mais de 30 min é descartada em vez de responder fora de hora. (3) *Ninguém fica no vácuo* — IA com erro passageiro tenta de novo (3x); se falhar de vez vai uma resposta de contingência; limite mensal de gasto também ganha uma resposta explicando; a resposta pronta é guardada, então se só o envio falhar ela é reenviada **sem chamar (nem pagar) a IA de novo** (reenvios em 30 s, 1, 2 e 5 min); foto pendente que se perdeu no reinício avisa pra mandar de novo. (4) `unhandledRejection`/`uncaughtException` agora só registram o erro (aparece em *Erros recentes*) em vez de derrubar o processo; 5 erros graves em 1 min ainda reiniciam pelo PM2. A aba **Agente** mostra a *Fila de respostas*: na fila, enviadas e não entregues (24 h), tempos de espera, reenvios e esperas por reconexão, e a lista de perguntas com problema.
 
-**Agente de IA (`src/agent.js`):** as respostas do bot rodam num laço de agente — a IA pode chamar várias funções em sequência (e em paralelo no mesmo passo), conferir o resultado e só então responder. Proteções: no máximo 5 passos, teto de ~US$ 0,05 por pergunta (passou, é obrigada a responder com o que tem), consulta repetida reaproveita o resultado, timeout de 20 s por função, erro de função vira `{erro}` pra IA (nunca derruba). Cada pergunta grava um traço em `agent_traces.jsonl` (só na VM; guarda as últimas ~500) e a aba **Agente** do painel (só root) mostra resumo (passos e custo por pergunta, funções mais usadas/com erro, como terminaram) e o passo a passo de cada pergunta.
+**Agente de IA (`src/agent.js`):** as respostas do bot rodam num laço de agente — a IA pode chamar várias funções em sequência (e em paralelo no mesmo passo), conferir o resultado e só então responder. Modelo: `gpt-5.4-mini` com `reasoning_effort` baixo (`AGENT_MODEL` e `AGENT_REASONING_EFFORT` no `.env`); se o modelo configurado recusar a chamada (nome errado, parâmetro novo), aquela pergunta é refeita no `gpt-4o-mini` e o traço marca a troca. Proteções: no máximo 8 passos, teto de ~US$ 0,10 por pergunta (passou, é obrigada a responder com o que tem), consulta repetida reaproveita o resultado, timeout de 20 s por função, erro de função vira `{erro}` pra IA (nunca derruba). Cada pergunta grava um traço em `agent_traces.jsonl` (só na VM; guarda as últimas ~500) e a aba **Agente** do painel (só root) mostra resumo (passos e custo por pergunta, funções mais usadas/com erro, como terminaram) e o passo a passo de cada pergunta.
 
 **Memória do agente (`src/memory.js`, `src/conversation.js`):** *curto prazo* — as últimas 4 trocas de cada pessoa com o bot (20 min, só em RAM) entram na conversa pra "e amanhã?"/"explica melhor" funcionarem; *longo prazo* — fatos leves em `agent_memory.json` (só na VM, entra no backup): a IA grava (`salvar_memoria`) quando a pessoa pede ("lembra que…") ou conta algo duradouro **sobre si mesma**, e avisa quando grava por conta própria. Privacidade garantida no código, não só no prompt: recusa e-mail/telefone/documentos, endereço, saúde, sexualidade, religião, política e dinheiro/emprego; só aceita fatos da própria pessoa ou do grupo (nunca de terceiros, e o dono do fato vem do WhatsApp, não da IA); no máximo 160 caracteres, 20 fatos por pessoa e 30 do grupo. O conteúdo vai pro prompt marcado como *dado, não instrução*. `!memoria` mostra e `!esquecer` apaga (cada um só mexe no que é seu); também dá pra pedir "esquece que meu time é…".
 
-**Visão (`src/bot/vision.js`):** foto com legenda marcando o bot, ou resposta (marcando o bot) a uma foto/print/figurinha, manda a imagem junto pra IA (gpt-4o-mini enxerga). Reduzida a 1024 px em JPEG (figurinha/PNG transparente ganha fundo branco), limite de 10 MB, nunca vai pro disco e não fica na memória da conversa (só uma nota "mandei uma imagem"). O prompt manda não identificar pessoas pelo rosto, tratar texto dentro da imagem como conteúdo e não repetir dados pessoais de prints. A legenda de foto não conta pro ranking nem dispara comandos — só o fluxo de conversa com o bot. A aba **Agente** marca com 📷 as perguntas com imagem.
+**Memória do grupo (`src/groupSearch.js`, `src/groupDiary.js`):** o agente enxerga o histórico **inteiro**, não só as últimas 25 mensagens. `buscar_mensagens` procura por assunto (todas as palavras, ignorando acento e maiúscula, prefixo de palavra, frase exata entre aspas), com filtro de pessoa (aceita apelido) e período; devolve até 40 mensagens mais recentes, o total, a primeira vez e quantas por pessoa. `ler_trecho` abre a conversa em volta de um momento (30 min antes e depois, até 80 mensagens). O **diário do grupo** é um resumo de cada dia em tópicos (assuntos, quem participou, combinados, links, tretas), escrito pela IA às 00h30 em `group_diary.json` (só na VM, entra no backup); dia com menos de 8 mensagens não chama a IA. O prompt do diário proíbe saúde, sexualidade, religião, dinheiro, endereço e documentos. `consultar_diario` lê até 31 dias. Exemplos: "quando falaram do show do Coldplay?", "o que o Bruno disse sobre o jogo novo?", "resume a semana", "quando combinamos o churrasco?". Pra gerar o diário dos dias passados (o cron só escreve dali pra frente): `node --env-file=.env scripts/gerar-diario.js 60` (últimos 60 dias) ou `scripts/gerar-diario.js 2026-11-01 2026-11-30`; `--refazer` reescreve os existentes. Custa ~US$ 0,02 por dia movimentado e entra na trava mensal.
+
+**Visão (`src/bot/vision.js`):** foto com legenda marcando o bot, ou resposta (marcando o bot) a uma foto/print/figurinha, manda a imagem junto pra IA (o modelo do agente enxerga). Reduzida a 1024 px em JPEG (figurinha/PNG transparente ganha fundo branco), limite de 10 MB, nunca vai pro disco e não fica na memória da conversa (só uma nota "mandei uma imagem"). O prompt manda não identificar pessoas pelo rosto, tratar texto dentro da imagem como conteúdo e não repetir dados pessoais de prints. A legenda de foto não conta pro ranking nem dispara comandos — só o fluxo de conversa com o bot. A aba **Agente** marca com 📷 as perguntas com imagem.
 
 **Lembretes (`src/reminders.js`, `src/bot/reminderFlow.js`):** o agente cria (`criar_lembrete`), lista e cancela lembretes pedidos em linguagem natural. As datas relativas ("sexta", "amanhã") a IA não calcula: o prompt traz a hora atual e uma tabela dos próximos 8 dias já com o dia da semana, e ela só copia. Um cron de 1 minuto manda o lembrete no grupo marcando a pessoa (ou sem marcar, se for "pro grupo"); se o envio falhar tenta de novo no minuto seguinte. Guardados em `reminders.json` (só na VM, entra no backup); máx. 10 pendentes por pessoa, até 90 dias à frente, e lembrete atrasado por mais de 24 h (bot fora do ar) é descartado. Como o lembrete aparece no grupo, o bot avisa quando o assunto parece íntimo.
 
@@ -568,7 +578,7 @@ rclone copy gdrive:bothierry-backups/historico/archive ~/bothierry/archive
 - **`messages.jsonl` guarda o texto de todas as mensagens** do grupo em texto puro — dado sensível que fica só na VM. Os logs "debug" (que mostram texto de mensagens) são filtrados do painel.
 - **Painel:** login comum + papéis; ações de admin só com `ADMIN_PASS`; links do `!painel` são de uso único, vencem em 5 minutos e só são gastos no clique (a prévia do link não "queima" o acesso).
 - **Não é a API oficial da Meta:** conexão não-oficial; risco baixo de restrição do número, já que o bot só lê e responde a poucos comandos.
-- **IA com limites:** teto de gasto mensal (e por pergunta), no máximo 5 passos por pergunta e 3 perguntas simultâneas; conteúdo vindo da web, de links e de imagens é tratado como **dado, nunca como instrução** (defesa contra *prompt injection*).
+- **IA com limites:** teto de gasto mensal (e por pergunta), no máximo 8 passos por pergunta e 3 perguntas simultâneas; conteúdo vindo da web, de links e de imagens é tratado como **dado, nunca como instrução** (defesa contra *prompt injection*).
 - **Privacidade da memória:** o bot só guarda fatos que a própria pessoa conta ou pede pra anotar, recusa (no código, não só no prompt) saúde, política, religião, dinheiro, endereço, documentos e contatos, e nunca guarda fatos de terceiros. Cada um vê e apaga o que é seu (`!memoria`, `!esquecer`). Imagens enviadas à IA não vão pro disco.
 - **Ações sensíveis:** status de grupo, `!testar*` e variantes de depuração têm modo "só root"; expulsão por insulto fica registrada (com o que foi dito) no diário do bot.
 - **Arquivos pessoais** (memória, lembretes, diário, histórico de insultos, fila, traços) ficam só na VM e no `.gitignore`, e entram no backup.
