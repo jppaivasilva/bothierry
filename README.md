@@ -173,6 +173,7 @@ Tudo em `src/` (JavaScript, módulos ES):
 | `wordcloudCard.js` | Desenha o **cartão da nuvem de palavras** (mesmo layout em espiral do painel, feito no servidor com o resvg) |
 | `pairingQr.js` | Guarda o QR de pareamento do WhatsApp e o desenha em SVG pro painel (só admin) quando o bot está deslogado |
 | `gameNews.js` | **Notícias de games** (12h e 19h): lê os feeds RSS em português (IGN Brasil, Canaltech Games), a IA escolhe/ranqueia pelo interesse do grupo, e o bot manda o link **com a miniatura** (a previa é montada à mão e só manda notícia que tenha imagem). Não repete (`news_sent.json`, só na VM). Estrutura por assunto (`TOPICS`) pra entrarem outros |
+| `appleUpdates.js` · `bot/appleUpdatesFlow.js` | **Atualizações da Apple**: confere a cada minuto o feed oficial de lançamentos e avisa no grupo quando sai versão final do iOS, iPadOS, watchOS ou macOS (versão e data; o que sai junto vai numa mensagem só). Beta e RC ficam de fora. Não repete (`apple_updates_state.json`, só na VM) |
 | `thanks.js` | "Obrigado @Nicholas": 3 agradecimentos seguidos ao Nicholas → o bot manda de 8 a 12 mensagens "Obrigado @Nicholas", uma a cada 2 s, marcando ele (espera 10 min antes de repetir) |
 | `usage.js` | Registra cada chamada à OpenAI (tokens + custo **estimado** pela tabela de preços do arquivo) em `openai_usage.jsonl` (só na VM) e resume pra aba **Consumo**; a funcionalidade vem do nome da função que chamou |
 | `versions.js` | Histórico de versões da aba **Versões** (só root): lê os PRs mergeados (merge ou squash) do git da VM e junta com o texto em português de `changelog.json` |
@@ -240,6 +241,7 @@ Todas dentro do processo do bot (`node-cron`, fuso `America/Sao_Paulo`, tolerân
 | Quando | Tarefa |
 | --- | --- |
 | a cada minuto | envia mensagens agendadas vencidas (`scheduled_messages.json`) e **lembretes** vencidos (`reminders.json`) |
+| a cada minuto | confere se a **Apple** lançou versão nova do iOS, iPadOS, watchOS ou macOS e avisa (se o feed ou o envio falhar, tenta de novo em 10 min) |
 | a cada 5 min | grava CPU/memória/disco da VM (`metrics.jsonl`) |
 | a cada 10 min | apuração de eleição (só em dia de votação) |
 | 00:01 | sincroniza o nome do grupo (reverte renomeações do dia anterior) |
@@ -271,6 +273,7 @@ Além disso, ao conectar o bot checa aniversário, nome do grupo, tema da foto e
 | **Yahoo Finance** | cotações (dólar, euro, bitcoin, Ibovespa, ações) | não |
 | **football-data.org** | placares e próximos jogos (Brasileirão, ligas europeias, Champions, Copa do Mundo) | `FOOTBALL_DATA_API_KEY` (grátis) |
 | **G1 · IGN Brasil · Canaltech** (RSS) | notícia da foto do grupo; manchetes e notícias de games | não |
+| **Apple Developer** (RSS de lançamentos) | versões novas do iOS, iPadOS, watchOS e macOS | não |
 | **Open-Meteo** | previsão do tempo do bom dia (vira o cartão em imagem) | não |
 | **BrasilAPI** | feriados nacionais | não |
 | **TSE** | apuração das eleições | não |
@@ -296,6 +299,7 @@ Arquivo `.env` na raiz do projeto, **só na VM** (nunca no git). O PM2 o carrega
 | `BACKUP_RCLONE_REMOTE` | destino do `rclone` pra cópia do backup fora da VM (ex.: `gdrive:bothierry-backups`); sem ela, o backup fica só na VM |
 | `WA_WEB_VERSION` | (opcional) versão do WhatsApp Web que o bot anuncia: normalmente o bot **busca a atual sozinho**; `2.3000.NNNNNNNNNN` fixa uma versão e `embutida` volta a usar a do Baileys |
 | `LIGHT_BILL_JID` | número (ex.: `5513999999999`) ou JID de quem leva o lembrete da conta de luz; o bot acha o participante do grupo com esse número (funciona em grupo com LID). Sem ela, procura o Daniel Guimarães pelo nome no histórico do grupo |
+| `APPLE_UPDATES_JID` | pra onde vai o aviso de atualização da Apple: JID de grupo ou número (ex.: `5513999999999`). Sem ela, vai pro grupo principal |
 | `DASHBOARD_HOST` | `127.0.0.1` faz o painel responder só localmente (acesso de fora só pelo túnel) |
 | `AI_MONTHLY_BUDGET_USD` | teto mensal de gasto com IA (padrão `10`; `0` desliga). Passou, a IA pausa até o dia 1º |
 | `TAVILY_API_KEY` | busca na web e leitura de links (opcional) |
@@ -375,6 +379,7 @@ Use `!` ou `/` no começo. `!menu` lista tudo no próprio WhatsApp (e a aba **Co
 | `!testarestreia` *(oculto)* | manda o cartão da estreia só no grupo onde for digitado (sem marcar todo mundo) |
 | `!testarnuvem` *(oculto)* | manda o cartão da nuvem de palavras de hoje só no grupo onde for digitado |
 | `!testarluz` *(oculto)* | manda o lembrete da conta de luz (cartão + marcação do Daniel) só no grupo onde for digitado, sem o privado; `!testarluz privado` manda também a mensagem do privado, mas pra quem digitou |
+| `!testarapple` *(oculto)* | mostra o aviso de atualização da Apple com a versão atual de cada sistema, só no grupo onde for digitado |
 | `!resumosemanal` *(oculto)* | manda o resumo semanal (cartão) só no grupo onde for digitado |
 | `!testaraniversario [nome]` *(oculto)* | manda o cartão de aniversário só no grupo onde for digitado (do nome informado, ou do próximo aniversariante) |
 

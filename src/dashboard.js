@@ -1370,6 +1370,7 @@ async function refresh() {
     resumo_semanal: 'Resumo semanal (domingo 21h)',
     conta_de_luz: 'Lembrete da conta de luz do Daniel (dias 27 a 31, 10h)',
     noticias_games: 'Notícia de games (12h e 19h)',
+    atualizacoes_apple: 'Atualizações da Apple (confere a cada minuto; aqui, a última mudança)',
     backup: 'Backup dos dados (03h40)',
     wrapped_grupo: 'Wrapped do grupo (31/12, 18h30)',
     estreia_gtavi: 'Cartão da estreia do GTA VI (19/11, 00h)',
