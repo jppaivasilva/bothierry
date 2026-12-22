@@ -17,6 +17,11 @@ const TOKEN_PRICES = {
   // precos de dez/2026 (https://developers.openai.com/api/docs/pricing)
   'gpt-5.4-mini': { in: 0.75, cachedIn: 0.075, out: 4.5 },
   'gpt-5.4-nano': { in: 0.2, cachedIn: 0.02, out: 1.25 },
+  'gpt-5.4': { in: 2.5, cachedIn: 0.25, out: 15 },
+  'gpt-5.6-luna': { in: 0.2, cachedIn: 0.02, out: 1.2 },
+  'gpt-5.6-terra': { in: 2, cachedIn: 0.2, out: 12 },
+  'gpt-5.6-sol': { in: 5, cachedIn: 0.5, out: 30 },
+  'gpt-5.5': { in: 5, cachedIn: 0.5, out: 30 },
   'gpt-4.1-mini': { in: 0.4, cachedIn: 0.1, out: 1.6 },
 };
 // Modelos de imagem cobram por tipo de token (valores estimados).
@@ -33,6 +38,7 @@ export const MONTHLY_BUDGET_USD = process.env.AI_MONTHLY_BUDGET_USD !== undefine
 
 // Funcao que fez a chamada (lida da pilha de execucao) -> nome mostrado no painel.
 const FEATURES = {
+  runTask: 'Tarefas agendadas', // antes de answerDataQuestion: a tarefa chama ela
   answerDataQuestion: 'Perguntas ao bot',
   runAgent: 'Perguntas ao bot',
   summarizeDay: 'Diário do grupo',
@@ -139,6 +145,11 @@ export function trackOpenAIUsage(client) {
   wrap(client.chat.completions, 'create', (res) =>
     res?.usage ? { inTok: res.usage.prompt_tokens, cachedInTok: res.usage.prompt_tokens_details?.cached_tokens || 0, outTok: res.usage.completion_tokens } : null,
   );
+  if (client.responses?.create) {
+    wrap(client.responses, 'create', (res) =>
+      res?.usage ? { inTok: res.usage.input_tokens, cachedInTok: res.usage.input_tokens_details?.cached_tokens || 0, outTok: res.usage.output_tokens } : null,
+    );
+  }
   wrap(client.audio.transcriptions, 'create', (res, req) => ({
     seconds: res?.usage?.seconds ?? (req?.file?.size ? req.file.size / 4000 : null), // sem duracao na resposta: estima pelo tamanho do arquivo
   }));

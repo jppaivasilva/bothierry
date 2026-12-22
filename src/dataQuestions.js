@@ -347,9 +347,9 @@ const TOOL_IMPLS = {
   listar_mensagens: listarMensagens,
   quem_e: quemE,
   // historico inteiro: busca por assunto, trecho em volta de um momento, diario resumido
-  buscar_mensagens: (records, args) => buscarMensagens(records, args, { matchesName }),
+  buscar_mensagens: (records, args, ctx) => buscarMensagens(records, args, { matchesName, maxHits: ctx?.task ? 150 : undefined }),
   ler_trecho: (records, args) => lerTrecho(records, args),
-  consultar_diario: (_records, args, ctx) => consultarDiario(ctx.groupJid, args),
+  consultar_diario: (_records, args, ctx) => consultarDiario(ctx.groupJid, args, { maxDays: ctx?.task ? 400 : undefined }),
   retrospectiva_ano: (records, { ano } = {}) => {
     const year = Number(ano) || Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric' }).format(new Date()));
     const w = computeWrapped(records, year);
@@ -508,13 +508,19 @@ function buildSystemPrompt(memoryContext = '', actionsContext = '', taskRules = 
 // funcoes de agendar/lembrar (nada de reagendar a si mesma) nem de audio.
 const TASK_EXCLUDED = new Set(['criar_lembrete', 'agendar_tarefa', 'cancelar_lembrete', 'listar_lembretes', 'renomear_audio', 'salvar_audio', 'tocar_audio', 'salvar_memoria', 'esquecer_memoria']);
 const TASK_TOOLS = TOOLS.filter((t) => !TASK_EXCLUDED.has(t.function.name));
-export const TASK_LIMITS = { maxSteps: 14, maxCostUsd: 0.3 };
+// Modelo e esforco das tarefas: separados da conversa, pra usar um modelo mais
+// forte so no que e pesado (TASK_MODEL / TASK_REASONING_EFFORT / TASK_MAX_COST_USD no .env).
+export const TASK_MODEL = process.env.TASK_MODEL || AGENT_MODEL;
+const TASK_EFFORT = process.env.TASK_REASONING_EFFORT || 'medium';
+export const TASK_LIMITS = { maxSteps: 20, maxCostUsd: Number(process.env.TASK_MAX_COST_USD) || 1, maxToolResultChars: 40_000 };
 const TASK_RULES =
   'AGORA VOCE ESTA EXECUTANDO UMA TAREFA AGENDADA (alguem te pediu antes e chegou a hora). Faca o pedido de verdade, completo, usando ' +
   'as funcoes que precisar (retrospectiva_ano, ranking_periodo, buscar_mensagens, consultar_diario, ler_trecho, web...), e responda SO com ' +
   'a entrega final, pronta pra ir pro grupo: sem perguntar nada, sem "vou fazer", sem explicar o processo. Pode ser mais longa que o normal ' +
   '(ate ~3500 caracteres), bem organizada pra WhatsApp (*negrito*, listas, emojis com moderacao). Tudo baseado nos dados que as funcoes ' +
-  'devolveram: nada de inventar numero, fala ou acontecimento. Se algo do pedido nao der pra fazer, entregue o resto e diga o que faltou. ';
+  'devolveram: nada de inventar numero, fala ou acontecimento. Se algo do pedido nao der pra fazer, entregue o resto e diga o que faltou. ' +
+  'Pense num plano antes (o que entregar, que dados sustentam cada parte) e pesquise de verdade: aqui voce tem mais passos, resultados ' +
+  'maiores, buscas com ate 150 mensagens e o diario do periodo inteiro numa consulta; faca varias buscas com palavras diferentes. ';
 
 function buildTaskQuestion(task) {
   return `TAREFA AGENDADA #${task.id}, pedida por ${task.nome || 'alguem do grupo'} em ${formatWhen(task.createdTs)}. Pedido: ${task.pedido}`;
@@ -540,7 +546,7 @@ export async function answerDataQuestion(client, groupJid, question, { context =
     userContent = parts.join('\n\n');
   }
 
-  const ctx = { groupJid, askerJid, askerName: asker, audio, log: (resumo) => logBotAction({ tipo: 'grupo', jid: askerJid, nome: asker, resumo }) };
+  const ctx = { groupJid, askerJid, askerName: asker, audio, task: !!task, log: (resumo) => logBotAction({ tipo: 'grupo', jid: askerJid, nome: asker, resumo }) };
   const history = askerJid && !task ? getThreadMessages(groupJid, askerJid) : [];
   const messages = [
     { role: 'system', content: buildSystemPrompt(askerJid ? buildMemoryContext({ jid: askerJid, nome: asker }) : '', buildRecentActionsContext(), task ? TASK_RULES : '') },
@@ -550,7 +556,8 @@ export async function answerDataQuestion(client, groupJid, question, { context =
 
   const { answer, outcome } = await runAgent({
     client,
-    model: AGENT_MODEL,
+    model: task ? TASK_MODEL : AGENT_MODEL,
+    ...(task ? { effort: TASK_EFFORT } : {}),
     messages,
     tools: task ? TASK_TOOLS : TOOLS,
     ...(task ? { limits: TASK_LIMITS, maxTokens: 5000 } : {}),

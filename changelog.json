@@ -513,5 +513,10 @@
   "pr": 109,
   "titulo": "Tarefas agendadas: o bot cumpre o que promete",
   "resumo": "Agora dá pra pedir pro @Bothierry fazer algo mais tarde (\"amanhã às 14h manda a premiação do ano\") e, na hora, ele faz de verdade e manda o resultado no grupo. Antes ele só gravava um lembrete de texto. Ele também parou de prometer o que não consegue fazer."
+ },
+ {
+  "pr": 110,
+  "titulo": "Tarefas pensadas: o bot planeja antes de executar",
+  "resumo": "O @Bothierry agora raciocina enquanto pesquisa (antes ele ia direto às buscas). Nas tarefas agendadas, como a premiação do ano, ele pensa mais, pesquisa mais fundo no histórico e pode usar um modelo mais forte só nelas, sem encarecer a conversa do dia a dia."
  }
 ]
