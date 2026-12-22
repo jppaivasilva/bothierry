@@ -2,11 +2,14 @@
 
 import path from 'path';
 import fs from 'fs';
-import { AUDIOS_DIR, AUDIO_EXTENSIONS, sentByBot } from './shared.js';
+import { AUDIOS_DIR, sentByBot } from './shared.js';
+import { listAudioFiles, sanitizeAudioName } from '../audioLibrary.js';
 import { getQuotedMedia } from './basicCommands.js';
 import { commands } from './commands.js';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { recordAudioUse } from '../audioUsage.js';
+
+export { listAudioFiles };
 
 export function getAudioMimeType(filename) {
   const ext = path.extname(filename).toLowerCase();
@@ -17,18 +20,6 @@ export function getAudioMimeType(filename) {
   return 'audio/mpeg';
 }
 
-// Lista os audios da pasta audios/, ordenados por nome. "name" (sem extensao,
-// minusculo) e o que vira comando: !<name>. "filename" e o nome real do
-// arquivo em disco, usado pra ler/enviar.
-export function listAudioFiles() {
-  if (!fs.existsSync(AUDIOS_DIR)) return [];
-  return fs
-    .readdirSync(AUDIOS_DIR)
-    .filter((filename) => AUDIO_EXTENSIONS.includes(path.extname(filename).toLowerCase()))
-    .sort((a, b) => a.localeCompare(b))
-    .map((filename) => ({ name: path.basename(filename, path.extname(filename)).toLowerCase(), filename }));
-}
-
 export async function commandAudios({ sock, groupJid }) {
   const audios = listAudioFiles();
   if (audios.length === 0) {
@@ -36,17 +27,6 @@ export async function commandAudios({ sock, groupJid }) {
   }
   const lines = audios.map((a, i) => `${i + 1}. !${a.name}`);
   return sock.sendMessage(groupJid, { text: `🔊 *Áudios disponíveis*\n\n${lines.join('\n')}` });
-}
-
-// Normaliza o nome escolhido pra um audio salvo: minusculo, sem acento, so
-// letras/numeros/_/-, ate 30 caracteres. Retorna '' se sobrar nada.
-function sanitizeAudioName(raw) {
-  return raw
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '')
-    .slice(0, 30);
 }
 
 // !salvaraudio <nome> — responda um audio do grupo pra salvar ele em audios/;
@@ -65,18 +45,26 @@ export async function commandSalvarAudio({ sock, groupJid, args, msg }) {
     return sock.sendMessage(groupJid, { text: `Já existe um comando ou áudio chamado !${name}, escolhe outro nome.` });
   }
 
+  const saved = await saveQuotedAudio(msg, name);
+  return sock.sendMessage(groupJid, { text: saved.ok ? `✅ Áudio salvo! Agora é só mandar !${name}` : 'Não consegui salvar esse áudio, tenta de novo daqui a pouco.' });
+}
+
+// Baixa o audio que `msg` respondeu e grava em audios/<name>.<ext>. Usado pelo
+// !salvaraudio e pelo agente de IA ("@Bothierry salva esse audio como X").
+// Quem chama ja validou o nome. Devolve { ok } ou { ok:false, motivo }.
+export async function saveQuotedAudio(msg, name) {
+  const quotedAudio = msg && getQuotedMedia(msg, 'audioMessage');
+  if (!quotedAudio) return { ok: false, motivo: 'a mensagem nao e resposta a um audio' };
   try {
     const mimetype = quotedAudio.message.audioMessage?.mimetype || '';
     const ext = mimetype.includes('mp4') ? 'm4a' : mimetype.includes('mpeg') ? 'mp3' : mimetype.includes('wav') ? 'wav' : 'ogg';
-
     const buffer = await downloadMediaMessage(quotedAudio, 'buffer', {});
     fs.mkdirSync(AUDIOS_DIR, { recursive: true });
     fs.writeFileSync(path.join(AUDIOS_DIR, `${name}.${ext}`), buffer);
-
-    return sock.sendMessage(groupJid, { text: `✅ Áudio salvo! Agora é só mandar !${name}` });
+    return { ok: true };
   } catch (err) {
     console.error('Erro ao salvar áudio:', err);
-    return sock.sendMessage(groupJid, { text: 'Não consegui salvar esse áudio, tenta de novo daqui a pouco.' });
+    return { ok: false, motivo: 'nao consegui baixar/salvar o audio' };
   }
 }
 

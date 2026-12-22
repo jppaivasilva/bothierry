@@ -6,6 +6,7 @@ import { trackOpenAIUsage } from '../usage.js';
 import OpenAI from 'openai';
 import fs from 'fs';
 import { getMainGroupJid } from '../db.js';
+import { AUDIOS_DIR as AUDIOS_DIR_LOCAL } from '../audioLibrary.js';
 
 
 // Raiz do projeto (as pastas de dados — audios/, regras/, assets/ — ficam nela).
@@ -47,11 +48,9 @@ export const EVENING_HOUR = 18;
 
 // Pasta de audios: usada pelo detector de link repetido, pelas mensagens
 // agendadas e pelos comandos !audios / !<nome-do-audio>.
-export const AUDIOS_DIR = path.join(ROOT, 'audios');
+export { AUDIOS_DIR, AUDIO_EXTENSIONS } from '../audioLibrary.js';
 
-export const AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.wav', '.ogg'];
-
-export const LINK_REPEAT_AUDIO = path.join(AUDIOS_DIR, 'repetido.mp3');
+export const LINK_REPEAT_AUDIO = path.join(AUDIOS_DIR_LOCAL, 'repetido.mp3');
 
 // Texto fixo mostrado pelo !regulamento.
 export const REGULAMENTO_FILE = path.join(ROOT, 'regulamento.txt');

@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bothierry-gmem-'));
+process.env.GROUP_DIARY_FILE = path.join(base, 'diary.json');
+process.env.AGENT_TRACES_FILE = path.join(base, 'traces.jsonl');
+
+const { buscarMensagens, lerTrecho, parseTerms } = await import('../src/groupSearch.js');
+const D = await import('../src/groupDiary.js');
+const { runAgent, generationParams } = await import('../src/agent.js');
+
+const G = '1@g.us';
+// 2026-12-20 20:00 em Brasilia = 23:00 UTC
+const T0 = Math.floor(Date.UTC(2026, 11, 20, 23, 0) / 1000);
+const rec = (min, senderName, text, messageDate = '2026-12-20') => ({ groupJid: G, senderJid: senderName + '@s', senderName, timestamp: T0 + min * 60, messageDate, text });
+const RECORDS = [
+  rec(-600, 'Ana', 'alguem vai no show do Coldplay?', '2026-12-20'),
+  rec(-590, 'Bruno', 'eu vou! ja comprei o ingresso'),
+  rec(0, 'Carlos', 'Churrasco sábado na minha casa?'),
+  rec(2, 'Ana', 'bora, levo a cerveja'),
+  rec(5, 'Bruno', 'sabado nao posso'),
+  rec(2000, 'Carlos', 'e o churrasco, ainda de pé?', '2026-12-22'),
+  rec(2001, 'Ana', 'shows bons esse ano'),
+];
+
+test('parseTerms: sem acento, sem palavra vazia, frase entre aspas', () => {
+  assert.deepEqual(parseTerms('o Churrasco de sábado'), ['churrasco', 'sabado']);
+  assert.deepEqual(parseTerms('"show do coldplay" ingresso'), ['show do coldplay', 'ingresso']);
+});
+
+test('buscarMensagens: acha por prefixo, ignora acento, filtra pessoa/periodo e conta por pessoa', () => {
+  const r = buscarMensagens(RECORDS, { texto: 'churrasco' });
+  assert.equal(r.total, 2);
+  assert.equal(r.mensagens[0].texto, 'e o churrasco, ainda de pé?', 'mais recente primeiro');
+  assert.equal(r.primeira, '2026-12-20 20:00');
+  assert.deepEqual(r.por_pessoa, { Carlos: 2 });
+  assert.equal(buscarMensagens(RECORDS, { texto: 'show' }).total, 2, '"show" acha "shows"');
+  assert.equal(buscarMensagens(RECORDS, { texto: 'sabado' }).total, 2, 'sábado com e sem acento');
+  assert.equal(buscarMensagens(RECORDS, { texto: 'churrasco', ate: '2026-12-21' }).total, 1);
+  const byName = buscarMensagens(RECORDS, { texto: 'show', nome: 'ana' }, { matchesName: (n, q) => n.toLowerCase().includes(q) });
+  assert.equal(byName.total, 2);
+  assert.match(buscarMensagens(RECORDS, { texto: 'de o' }).erro, /o que procurar/);
+});
+
+test('buscarMensagens: sem todos os termos, mostra os quase', () => {
+  const r = buscarMensagens(RECORDS, { texto: 'churrasco piscina' });
+  assert.equal(r.total, 2);
+  assert.match(r.obs, /quase/);
+});
+
+test('lerTrecho: janela em volta do horario de Brasilia', () => {
+  const r = lerTrecho(RECORDS, { data: '2026-12-20', hora: '20:01', minutos: 10 });
+  assert.deepEqual(r.mensagens.map((m) => m.quem), ['Carlos', 'Ana', 'Bruno']);
+  assert.equal(r.mensagens[0].hora, '20:00');
+  assert.match(lerTrecho(RECORDS, { data: 'ontem', hora: '10:00' }).erro, /data/);
+});
+
+test('diario: resume o dia com a IA, pula dia quieto, nao refaz e consulta por periodo', async () => {
+  const many = Array.from({ length: 10 }, (_, i) => rec(i, i % 2 ? 'Ana' : 'Bruno', `mensagem ${i} sobre o churrasco`));
+  let calls = 0;
+  let sent;
+  const client = { chat: { completions: { create: async (req) => ((calls++, (sent = req)), { choices: [{ message: { content: '- Carlos chamou pro churrasco' } }] }) } } };
+  const made = await D.catchUpDiary(client, G, [...many, rec(2000, 'Carlos', 'oi', '2026-12-22')], ['2026-12-20', '2026-12-21', '2026-12-22']);
+  assert.equal(made, 3);
+  assert.equal(calls, 1, 'so o dia movimentado chama a IA');
+  assert.match(sent.messages[1].content, /^Dia 2026-12-20:\n\d{2}:\d{2} Bruno: mensagem 0/);
+  assert.equal(sent.reasoning_effort, 'low', 'gpt-5.x usa reasoning_effort');
+  assert.equal(await D.writeDiaryDay(client, G, '2026-12-20', many), null, 'ja existe: nao refaz');
+  const q = D.consultarDiario(G, { desde: '2026-12-20', ate: '2026-12-22' });
+  assert.deepEqual(q.dias.map((d) => d.resumo), ['- Carlos chamou pro churrasco', '(dia sem mensagens)', '(dia quieto: so 1 mensagem(ns))']);
+  assert.match(D.consultarDiario(G, { desde: '2025-01-01' }).obs, /nao tenho diario/);
+  assert.deepEqual(D.previousDates(2, new Date('2026-12-22T15:00:00Z')), ['2026-12-20', '2026-12-21']);
+});
+
+test('generationParams: gpt-5 pensa (sem temperature), modelos antigos mantem temperature', () => {
+  assert.deepEqual(generationParams('gpt-4o-mini', { temperature: 0.4, maxTokens: 100 }), { temperature: 0.4, max_tokens: 100 });
+  const p = generationParams('gpt-5.4-mini', { temperature: 0.4, maxTokens: 100 });
+  assert.equal(p.temperature, undefined);
+  assert.equal(p.max_completion_tokens, 300);
+  assert.equal(p.reasoning_effort, 'low');
+});
+
+test('runAgent: se o modelo novo recusar (400), refaz no gpt-4o-mini', async () => {
+  const models = [];
+  const client = {
+    chat: {
+      completions: {
+        create: async (req) => {
+          models.push(req.model);
+          if (req.model === 'gpt-5.4-mini') throw Object.assign(new Error('Unsupported parameter'), { status: 400 });
+          return { model: req.model, choices: [{ message: { role: 'assistant', content: 'oi' } }] };
+        },
+      },
+    },
+  };
+  const r = await runAgent({ client, model: 'gpt-5.4-mini', messages: [{ role: 'user', content: 'oi' }], tools: [], callTool: () => ({}) });
+  assert.equal(r.answer, 'oi');
+  assert.deepEqual(models, ['gpt-5.4-mini', 'gpt-4o-mini']);
+  fs.rmSync(base, { recursive: true, force: true });
+});
