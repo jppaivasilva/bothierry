@@ -2,15 +2,15 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { toFile } from 'openai';
+import { lightCompletion } from './lightModel.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const BOT_PHOTO_PATH = path.join(__dirname, '..', 'assets', 'bot-photo.png');
 
-const CHAT_MODEL = 'gpt-4o-mini';
-// gpt-image-1 saiu da conta (erro 'model does not exist' em 02/11/2026); a chave
-// enxerga gpt-image-2, gpt-image-1.5 e gpt-image-1-mini. Pra trocar de modelo sem
-// mexer no codigo, defina OPENAI_IMAGE_MODEL no .env da VM.
-const IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1.5';
+// O gpt-image-1.5 foi desligado pela OpenAI em 01/12/2026. Pra trocar de modelo
+// sem mexer no codigo, defina OPENAI_IMAGE_MODEL no .env da VM (do gpt-image-2 em
+// diante; os anteriores ja sairam do ar).
+const IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.6-flare';
 
 // Palavras-chave de altissima relevancia nacional — manchetes que batem aqui
 // sao colocadas no topo da lista antes de mandar pra IA, como um "boost" de
@@ -58,10 +58,8 @@ export async function pickMostImpactfulHeadline(client, headlines) {
         'tragedia de escala claramente muito maior (ex: centenas de mortos, desastre nacional). '
       : '';
 
-  const completion = await client.chat.completions.create({
-    model: CHAT_MODEL,
+  const completion = await lightCompletion(client, {
     response_format: { type: 'json_object' },
-    temperature: 0,
     messages: [
       {
         role: 'system',
@@ -90,7 +88,7 @@ export async function pickMostImpactfulHeadline(client, headlines) {
       },
       { role: 'user', content: `Manchetes de hoje:\n\n${list}` },
     ],
-    max_tokens: 350,
+    maxTokens: 350,
   });
 
   const raw = completion.choices[0]?.message?.content;
@@ -120,7 +118,6 @@ export async function editBotPhoto(client, persona) {
       `mencionados e ajuste o cenario ao redor pra combinar, mantendo o rosto da pessoa claramente reconhecivel e sem cobri-lo. ` +
       `Preserve o formato circular da foto.`,
     size: '1024x1024',
-    input_fidelity: 'high',
   });
 
   const b64 = response.data[0]?.b64_json;

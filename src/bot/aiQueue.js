@@ -43,7 +43,7 @@ export function createAiQueue({
   deps,
   now = () => Date.now(),
 }) {
-  // deps: { answer(job, extras) -> texto, send(job, texto, extras) -> Promise, presence?(job, estado), lostImage?(job) }
+  // deps: { answer(job, extras) -> texto, send(job, texto, extras) -> Promise, presence?(job, estado), cancel?(job) }
   let pending = [];
   let history = [];
   const running = new Set();
@@ -105,6 +105,7 @@ export function createAiQueue({
       try {
         return await withTimeout(Promise.resolve(deps.answer(job, extras.get(job.id) || {})), aiTimeoutMs);
       } catch (err) {
+        if (err?.code === 'AI_TIMEOUT') deps.cancel?.(job); // a chamada continua rodando por tras: nao deixa ela agir depois
         if (i >= aiRetryDelaysMs.length || !(isTransientAi(err) || err?.code === 'AI_TIMEOUT')) throw err;
         await new Promise((r) => setTimeout(r, aiRetryDelaysMs[i]));
       }

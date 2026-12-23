@@ -23,21 +23,21 @@ export const AGENT_LIMITS = {
 // modelo recusar a chamada (parametro/modelo invalido), a pergunta e refeita no
 // FALLBACK_MODEL (Chat Completions, sem raciocinio) pra ninguem ficar sem resposta.
 export const AGENT_MODEL = process.env.AGENT_MODEL || 'gpt-5.4-mini';
-export const FALLBACK_MODEL = 'gpt-4o-mini';
+export const FALLBACK_MODEL = 'gpt-6-luna';
 const REASONING_EFFORT = process.env.AGENT_REASONING_EFFORT || 'low';
-const isReasoningModel = (model) => /^(gpt-5|o\d)/.test(model);
+const isReasoningModel = (model) => /^(gpt-[5-9]|o\d)/.test(model);
 
 /**
  * Parametros de geracao no Chat Completions (usado no diario e no fallback).
- * A familia GPT-5 usa max_completion_tokens e reasoning_effort, e so aceita
- * temperature com "none". No Chat Completions a OpenAI RECUSA (400 "Function
- * tools with reasoning_effort are not supported") esforco diferente de "none"
- * junto com funcoes — por isso o agente usa a API Responses (abaixo).
+ * As familias GPT-5 e GPT-6 usam max_completion_tokens e reasoning_effort; a
+ * GPT-5 so aceita temperature com "none", e na GPT-6 ela nem e mandada. No Chat
+ * Completions a OpenAI RECUSA (400 "Function tools with reasoning_effort are
+ * not supported") esforco diferente de "none" junto com funcoes — por isso o agente usa a API Responses (abaixo).
  */
 export function generationParams(model, { temperature = 0.4, maxTokens = 3000, withTools = false, effort = REASONING_EFFORT } = {}) {
   if (isReasoningModel(model)) {
     const e = withTools ? 'none' : effort;
-    return { reasoning_effort: e, max_completion_tokens: maxTokens * 3, ...(e === 'none' ? { temperature } : {}) };
+    return { reasoning_effort: e, max_completion_tokens: maxTokens * 3, ...(e === 'none' && model.startsWith('gpt-5') ? { temperature } : {}) };
   }
   return { temperature, max_tokens: maxTokens };
 }
@@ -111,7 +111,7 @@ function responsesAdapter({ client, model, messages, tools, temperature, maxToke
         // nada fica guardado na OpenAI (mensagens do grupo); o raciocinio volta cifrado pra reenviar no passo seguinte
         store: false,
         ...(reasoning ? { reasoning: { effort }, include: ['reasoning.encrypted_content'] } : {}),
-        ...(!reasoning || effort === 'none' ? { temperature } : {}),
+        ...(!reasoning || (effort === 'none' && model.startsWith('gpt-5')) ? { temperature } : {}),
       });
       const output = res.output || [];
       const calls = output.filter((o) => o.type === 'function_call').map((o) => ({ id: o.call_id, name: o.name, arguments: o.arguments }));
@@ -138,9 +138,11 @@ function responsesAdapter({ client, model, messages, tools, temperature, maxToke
  * Devolve { answer, outcome, steps, costUsd } — outcome: ok | max_steps | cost_cap | empty.
  * Usa a API Responses (raciocinio + funcoes, esforco `effort`); se o modelo
  * recusar (400/404), refaz a pergunta inteira no FALLBACK_MODEL pelo Chat Completions.
+ * `journal` (actionJournal.js) conta pro modelo reserva o que ja foi feito; `isCancelled` para o laco quando
+ * a fila desistiu desta tentativa.
  * Erros da IA (ex.: limite mensal) sobem pro chamador, mas o traco e gravado antes.
  */
-export async function runAgent({ client, model, messages, tools, callTool, temperature = 0.4, maxTokens = 3000, effort = REASONING_EFFORT, meta = {}, limits = {} }) {
+export async function runAgent({ client, model, messages, tools, callTool, temperature = 0.4, maxTokens = 3000, effort = REASONING_EFFORT, meta = {}, limits = {}, journal = null, isCancelled = () => false }) {
   const lim = { ...AGENT_LIMITS, ...limits };
   const startedAt = Date.now();
   const trace = { ts: Math.floor(startedAt / 1000), model, effort: isReasoningModel(model) ? effort : undefined, asker: meta.asker || null, question: clip(meta.question, 300), image: meta.image || undefined, outcome: 'ok', steps: [], costUsd: 0, totalMs: 0, answer: null };
@@ -150,6 +152,7 @@ export async function runAgent({ client, model, messages, tools, callTool, tempe
   const runLoop = async (adapter) => {
     let forced = null;
     for (let n = 1; n <= lim.maxSteps + 1; n++) {
+      if (isCancelled()) throw new Error('tentativa abandonada (a fila desistiu de esperar)');
       const mustAnswer = n > lim.maxSteps || costUsd >= lim.maxCostUsd;
       if (mustAnswer && !forced) forced = n > lim.maxSteps ? 'max_steps' : 'cost_cap';
       const r = await adapter.step(mustAnswer);
@@ -207,7 +210,7 @@ export async function runAgent({ client, model, messages, tools, callTool, tempe
       trace.fallback = clip(err.message, 160);
       trace.model = FALLBACK_MODEL;
       seen.clear();
-      return await runLoop(chatAdapter({ ...opts, model: FALLBACK_MODEL }));
+      return await runLoop(chatAdapter({ ...opts, model: FALLBACK_MODEL, messages: [...messages, ...(journal?.notes() || [])] }));
     }
   } catch (err) {
     trace.outcome = err?.code === 'AI_BUDGET_EXCEEDED' ? 'budget' : 'error';

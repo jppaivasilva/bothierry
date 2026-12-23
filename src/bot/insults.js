@@ -1,6 +1,7 @@
 // Regras com IA: insulto ao bot (aviso e expulsao) e tom depreciativo sobre iPhone.
 
-import { sentByBot, getOpenAIClient, OPENAI_MODEL, ROOT, findImageAsset } from './shared.js';
+import { sentByBot, getOpenAIClient, ROOT, findImageAsset } from './shared.js';
+import { lightCompletion } from '../lightModel.js';
 import path from 'path';
 import fs from 'fs';
 import { logBotAction, getRecentActions } from '../botLog.js';
@@ -28,8 +29,7 @@ export async function isIphoneDepreciative(text) {
   if (!client) return false;
 
   try {
-    const completion = await client.chat.completions.create({
-      model: OPENAI_MODEL,
+    const completion = await lightCompletion(client, {
       messages: [
         {
           role: 'system',
@@ -42,7 +42,7 @@ export async function isIphoneDepreciative(text) {
         },
         { role: 'user', content: text },
       ],
-      max_tokens: 100,
+      maxTokens: 100,
     });
     const raw = completion.choices[0]?.message?.content || '';
     const match = raw.match(/RESPOSTA:\s*(SIM|NAO)/i);
@@ -79,9 +79,7 @@ export async function isInsultToBot(text, quotedText = null) {
   if (!client) return false;
 
   try {
-    const completion = await client.chat.completions.create({
-      model: OPENAI_MODEL,
-      temperature: 0,
+    const completion = await lightCompletion(client, {
       messages: [
         {
           role: 'system',
@@ -95,7 +93,7 @@ export async function isInsultToBot(text, quotedText = null) {
         },
         { role: 'user', content: quotedText ? `Mensagem anterior do bot, a que a pessoa esta respondendo: "${quotedText}"\n\nMensagem da pessoa: ${text}` : text },
       ],
-      max_tokens: 100,
+      maxTokens: 100,
     });
     const raw = completion.choices[0]?.message?.content || '';
     const match = raw.match(/RESPOSTA:\s*(SIM|NAO)/i);
