@@ -5,6 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { lightCompletion } from './lightModel.js';
 import { extractXmlTag, decodeXmlEntities } from './news.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -147,9 +148,7 @@ export async function rankCandidates(client, topic, candidates) {
   if (!client) return fallback();
   const list = candidates.map((c, i) => `${i + 1}. [${c.source}] ${c.title}${c.summary ? ` — ${c.summary.slice(0, 140)}` : ''}`).join('\n');
   try {
-    const completion = await client.chat.completions.create({
-      model: 'gpt-4o-mini',
-      temperature: 0,
+    const completion = await lightCompletion(client, {
       response_format: { type: 'json_object' },
       messages: [
         {
@@ -163,7 +162,7 @@ export async function rankCandidates(client, topic, candidates) {
         },
         { role: 'user', content: list },
       ],
-      max_tokens: 200,
+      maxTokens: 200,
     });
     const parsed = JSON.parse(completion.choices[0]?.message?.content || '{}');
     const order = (parsed.ordem || []).map((n) => candidates[Number(n) - 1]).filter(Boolean);

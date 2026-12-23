@@ -4,6 +4,7 @@ import { botState, sentByBot, getOpenAIClient } from './shared.js';
 import { answerDataQuestion } from '../dataQuestions.js';
 import { getRecentConversation } from './botConversation.js';
 import { getImageForBot } from './vision.js';
+import { createActionJournal } from '../actionJournal.js';
 import { commands } from './commands.js';
 import { sendAudioByName, saveQuotedAudio } from './audioCommands.js';
 
@@ -27,8 +28,16 @@ export function minimalQuote(msg) {
   return { key: msg.key, message: { conversation: String(text).replace(/@\d+/g, '@').slice(0, 200) } };
 }
 
+// Acoes ja feitas por pergunta, valendo pra todas as tentativas dela.
+const journals = new WeakMap();
+function journalOf(job) {
+  if (!journals.has(job)) journals.set(job, createActionJournal());
+  return journals.get(job);
+}
+
 export const aiQueue = createAiQueue({
   deps: {
+    cancel: (job) => journalOf(job).cancel(),
     answer: async (job, extras) => {
       const client = getOpenAIClient();
       if (!client) throw Object.assign(new Error('OPENAI_API_KEY nao configurada'), { status: 0 });
@@ -40,6 +49,7 @@ export const aiQueue = createAiQueue({
         asker: job.senderName,
         askerJid: job.senderJid,
         audio: audioActions(job, extras.msg),
+        journal: journalOf(job),
       });
     },
     // sock.sendMessage ja e o envio confiavel (fila, espera reconectar, tenta de novo)

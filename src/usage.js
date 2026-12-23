@@ -15,6 +15,7 @@ const USAGE_FILE = path.join(__dirname, '..', 'openai_usage.jsonl');
 const TOKEN_PRICES = {
   'gpt-4o-mini': { in: 0.15, cachedIn: 0.075, out: 0.6 },
   // precos de dez/2026 (https://developers.openai.com/api/docs/pricing)
+  'gpt-6-luna': { in: 0.1, cachedIn: 0.01, out: 0.5 },
   'gpt-5.4-mini': { in: 0.75, cachedIn: 0.075, out: 4.5 },
   'gpt-5.4-nano': { in: 0.2, cachedIn: 0.02, out: 1.25 },
   'gpt-5.4': { in: 2.5, cachedIn: 0.25, out: 15 },
@@ -26,6 +27,8 @@ const TOKEN_PRICES = {
 };
 // Modelos de imagem cobram por tipo de token (valores estimados).
 const IMAGE_PRICES = {
+  'gpt-image-2.6-flare': { textIn: 5, imageIn: 8, out: 30 },
+  'gpt-image-2.6-sunburst': { textIn: 5, imageIn: 8, out: 30 },
   'gpt-image-1': { textIn: 5, imageIn: 10, out: 40 },
   'gpt-image-1.5': { textIn: 5, imageIn: 8, out: 32 },
 };

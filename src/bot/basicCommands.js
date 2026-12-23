@@ -1,7 +1,8 @@
 // Comandos simples do grupo: ranking, resumo, transcrever, figurinha, renomear, foto do grupo, otario, regras, painel...
 
 import { PERSONA } from '../persona.js';
-import { getBrasiliaNow, formatDateBR, DASHBOARD_URL, getOpenAIClient, MAX_TRANSCRIPT_CHARS, OPENAI_MODEL, getSharp, findImageAsset, REGULAMENTO_FILE, MEGASENA_FILE, sentByBot } from './shared.js';
+import { lightCompletion } from '../lightModel.js';
+import { getBrasiliaNow, formatDateBR, DASHBOARD_URL, getOpenAIClient, MAX_TRANSCRIPT_CHARS, getSharp, findImageAsset, REGULAMENTO_FILE, MEGASENA_FILE, sentByBot } from './shared.js';
 import { getDailyCounts, getMessagesSince } from '../db.js';
 import { formatDisplayName } from '../displayNames.js';
 import { downloadMediaMessage, jidNormalizedUser } from '@whiskeysockets/baileys';
@@ -54,8 +55,7 @@ export async function commandResumo({ sock, groupJid }) {
     .slice(-MAX_TRANSCRIPT_CHARS); // fica com o final (mensagens mais recentes) se passar do limite
 
   try {
-    const completion = await client.chat.completions.create({
-      model: OPENAI_MODEL,
+    const completion = await lightCompletion(client, {
       messages: [
         {
           role: 'system',
@@ -64,7 +64,7 @@ export async function commandResumo({ sock, groupJid }) {
         },
         { role: 'user', content: `Resuma esta conversa das ultimas 24 horas:\n\n${transcript}` },
       ],
-      max_tokens: 350,
+      maxTokens: 350,
     });
 
     const summary = completion.choices[0]?.message?.content?.trim() || 'Não consegui gerar um resumo.';

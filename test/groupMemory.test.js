@@ -100,14 +100,14 @@ test('runAgent: chamada com funcoes vai com reasoning_effort none; a resposta fo
   };
   const tools = [{ type: 'function', function: { name: 'f', parameters: { type: 'object', properties: {} } } }];
   await runAgent({ client, model: 'gpt-5.4-mini', messages: [{ role: 'user', content: 'oi' }], tools, callTool: () => ({ ok: true }), limits: { maxSteps: 1 } });
-  assert.equal(reqs[0].model, 'gpt-5.4-mini', 'nao caiu pro gpt-4o-mini');
+  assert.equal(reqs[0].model, 'gpt-5.4-mini', 'nao caiu pro reserva');
   assert.equal(reqs[0].reasoning_effort, 'none');
   assert.equal(reqs.at(-1).tools, undefined);
   assert.equal(reqs.at(-1).reasoning_effort, 'low');
   assert.ok(reqs.every((r) => r.model === 'gpt-5.4-mini'));
 });
 
-test('runAgent: se o modelo novo recusar (400), refaz no gpt-4o-mini', async () => {
+test('runAgent: se o modelo novo recusar (400), refaz no modelo reserva', async () => {
   const models = [];
   const client = {
     chat: {
@@ -122,7 +122,7 @@ test('runAgent: se o modelo novo recusar (400), refaz no gpt-4o-mini', async () 
   };
   const r = await runAgent({ client, model: 'gpt-5.4-mini', messages: [{ role: 'user', content: 'oi' }], tools: [], callTool: () => ({}) });
   assert.equal(r.answer, 'oi');
-  assert.deepEqual(models, ['gpt-5.4-mini', 'gpt-4o-mini']);
+  assert.deepEqual(models, ['gpt-5.4-mini', 'gpt-6-luna']);
   fs.rmSync(base, { recursive: true, force: true });
 });
 
@@ -156,11 +156,11 @@ test('runAgent via API Responses: raciocinio junto com funcoes, resultados volta
   assert.ok(r.costUsd > 0);
 });
 
-test('runAgent: Responses recusou (400) -> refaz pelo chat no gpt-4o-mini', async () => {
+test('runAgent: Responses recusou (400) -> refaz pelo chat no modelo reserva', async () => {
   const client = {
     responses: { create: async () => { throw Object.assign(new Error('bad'), { status: 400 }); } },
     chat: { completions: { create: async (req) => ({ model: req.model, choices: [{ message: { role: 'assistant', content: `oi do ${req.model}` } }] }) } },
   };
   const r = await runAgent({ client, model: 'gpt-5.4-mini', messages: [{ role: 'user', content: 'oi' }], tools: [], callTool: () => ({}) });
-  assert.equal(r.answer, 'oi do gpt-4o-mini');
+  assert.equal(r.answer, 'oi do gpt-6-luna');
 });

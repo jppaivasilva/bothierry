@@ -10,6 +10,7 @@ import { AUDIO_TOOLS, AUDIO_IMPLS } from './audioLibrary.js';
 import { SEARCH_TOOLS, buscarMensagens, lerTrecho } from './groupSearch.js';
 import { DIARY_TOOLS, consultarDiario } from './groupDiary.js';
 import { logBotAction } from './botLog.js';
+import { ACTION_TOOLS, createActionJournal } from './actionJournal.js';
 import { getThreadMessages, addThreadTurn } from './conversation.js';
 import fs from 'fs';
 import path from 'path';
@@ -531,7 +532,8 @@ function buildTaskQuestion(task) {
  * dados ao vivo). A IA roda como agente (src/agent.js): pode encadear varias
  * funcoes antes de responder, com limite de passos e de gasto por pergunta.
  */
-export async function answerDataQuestion(client, groupJid, question, { context = [], quoted = null, asker = null, askerJid = null, image = null, audio = null, task = null } = {}) {
+export async function answerDataQuestion(client, groupJid, question, { context = [], quoted = null, asker = null, askerJid = null, image = null, audio = null, task = null, journal = createActionJournal() } = {}) {
+  const isCancelled = journal.begin(); // a fila pode repetir a pergunta: as acoes ja feitas ficam no journal
   const records = getAllRecordsForGroup(groupJid);
   if (task) question = buildTaskQuestion(task);
 
@@ -552,6 +554,7 @@ export async function answerDataQuestion(client, groupJid, question, { context =
     { role: 'system', content: buildSystemPrompt(askerJid ? buildMemoryContext({ jid: askerJid, nome: asker }) : '', buildRecentActionsContext(), task ? TASK_RULES : '') },
     ...history,
     { role: 'user', content: image ? [{ type: 'text', text: userContent }, { type: 'image_url', image_url: { url: image, detail: 'auto' } }] : userContent },
+    ...journal.notes(),
   ];
 
   const { answer, outcome } = await runAgent({
@@ -564,13 +567,18 @@ export async function answerDataQuestion(client, groupJid, question, { context =
     callTool: async (name, args) => {
       if (task && !TASK_TOOLS.some((t) => t.function.name === name)) return { erro: 'funcao indisponivel durante uma tarefa agendada' };
       const impl = TOOL_IMPLS[name];
-      return impl ? await impl(records, args, ctx) : { erro: 'funcao desconhecida' };
+      if (!impl) return { erro: 'funcao desconhecida' };
+      if (!ACTION_TOOLS.has(name)) return impl(records, args, ctx);
+      if (isCancelled()) return { erro: 'tentativa abandonada' };
+      return journal.run(name, args, () => impl(records, args, ctx));
     },
     meta: { asker, question, image: !!image },
+    journal,
+    isCancelled,
   });
 
   if (task) return answer || null; // tarefa sem resultado: reminderFlow tenta de novo
-  if (answer && askerJid && outcome === 'ok') addThreadTurn(groupJid, askerJid, image ? `${question} (mandei uma imagem)` : question, answer);
+  if (answer && askerJid && !isCancelled() && outcome === 'ok') addThreadTurn(groupJid, askerJid, image ? `${question} (mandei uma imagem)` : question, answer);
 
   return answer || (outcome === 'empty' ? 'Hmm, travei aqui e não consegui pensar numa resposta 😅 pergunta de novo?' : 'Travei aqui e não consegui montar uma resposta com esses dados 😵 tenta de novo?');
 }

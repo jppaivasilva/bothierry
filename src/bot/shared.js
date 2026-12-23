@@ -58,10 +58,7 @@ export const REGULAMENTO_FILE = path.join(ROOT, 'regulamento.txt');
 // Texto fixo mostrado pelo !megasena.
 export const MEGASENA_FILE = path.join(ROOT, 'megasena.txt');
 
-// Modelo da OpenAI usado pelo !resumo, e limite de tamanho do transcript
-// enviado (protecao simples contra prompts gigantes/caros em grupos muito ativos).
-export const OPENAI_MODEL = 'gpt-4o-mini';
-
+// Limite de tamanho do transcript enviado pelo !resumo (protecao simples contra prompts gigantes/caros em grupos muito ativos).
 export const MAX_TRANSCRIPT_CHARS = 12000;
 
 // Logs verbosos (uma linha por mensagem recebida, incluindo o texto) sao uteis
