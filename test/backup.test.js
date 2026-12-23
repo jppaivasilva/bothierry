@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { runBackup, syncHistorico, ensureMonthlySnapshot, getBackupOverview } from '../src/backup.js';
+import { runBackup, syncHistorico, ensureMonthlySnapshot, getBackupOverview, errorLine } from '../src/backup.js';
 import { buildBackupDays, loadBackupLog } from '../src/backupLog.js';
 
 const real = promisify(execFile);
@@ -219,4 +219,28 @@ test('painel: se o Drive nao responde, usa a ultima lista guardada', async () =>
   assert.equal(o.days[0].status, 'ok');
   const ok = await getBackupOverview({ root, rcloneRemote: R, exec: d.exec, cacheMs: 0 });
   assert.equal(ok.drive.live, true);
+});
+
+test('motivo da falha: vem do stderr do rclone, sem parametros da URL; estourou o tempo = mostra ate onde foi', () => {
+  const stderr = [
+    '2026/12/10 06:41:00 NOTICE: 8 MiB / 22.3 MiB, 36%, 1.2 MiB/s, ETA 12s',
+    '2026/12/10 06:44:00 ERROR : a.tar.gz: Failed to copy: Put "https://www.googleapis.com/upload?upload_id=SEGREDO": i/o timeout',
+    '2026/12/10 06:44:00 Failed to copy: Put "https://www.googleapis.com/upload?upload_id=SEGREDO": i/o timeout',
+    '',
+  ].join('\n');
+  const message = 'Command failed: rclone copy a b\n' + stderr;
+  assert.equal(errorLine({ message, stderr }), 'Failed to copy: Put "https://www.googleapis.com/upload": i/o timeout');
+  assert.equal(errorLine({ message, stderr: stderr.split('\n')[0], killed: true }), 'passou do tempo limite sem terminar · parou em 8 MiB / 22.3 MiB, 36%, 1.2 MiB/s, ETA 12s');
+  assert.equal(errorLine(new Error('sem stderr')), 'sem stderr');
+});
+
+test('tentativa que falhou fica registrada mesmo quando a seguinte da certo', async () => {
+  const root = makeRoot();
+  const d = fakeDrive();
+  const out = await runBackup({ root, rcloneRemote: R, exec: flaky(d, 1), retryDelaysMs: NO_WAIT });
+  assert.equal(out.remote, true);
+  assert.equal(loadBackupLog(root).days[today()].failures.length, 1);
+  const o = await getBackupOverview({ root, rcloneRemote: R, exec: d.exec, cacheMs: 0 });
+  assert.equal(o.days[0].status, 'ok');
+  assert.match(o.days[0].failures[0].error, /tempo limite/);
 });
