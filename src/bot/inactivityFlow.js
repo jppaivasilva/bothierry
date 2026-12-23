@@ -1,13 +1,15 @@
 // Regra dos 90 dias sem mensagem (veja src/inactivity.js): uma conferencia por dia.
+// Remove em silencio: nada e postado no grupo, nem antes nem depois (pedido do JP). Fica so no diario do bot.
+// Falhas vao com console.log porque console.error aparece em "Erros recentes", na aba Sistema, que o grupo ve.
 // O bot precisa ser admin do grupo. Quando cada um entrou fica em inactivity_state.json (so na VM).
 import fs from 'fs';
 import path from 'path';
-import { ROOT, sentByBot, findMainGroupJid, getBrasiliaNow } from './shared.js';
+import { ROOT, findMainGroupJid, getBrasiliaNow } from './shared.js';
 import { getAllRecordsForGroup } from '../db.js';
 import { recordCronRun } from '../metrics.js';
 import { logBotAction } from '../botLog.js';
 import { formatDisplayName } from '../displayNames.js';
-import { idsOf, lastMessages, planInactivity, buildRemovalText, addDays, INACTIVITY_DAYS } from '../inactivity.js';
+import { idsOf, lastMessages, planInactivity, addDays, INACTIVITY_DAYS } from '../inactivity.js';
 
 const STATE_FILE = path.join(ROOT, 'inactivity_state.json');
 const digitsOf = (jid) => String(jid ?? '').split('@')[0].split(':')[0];
@@ -59,10 +61,7 @@ export async function checkInactivity(sock, { stateFile = STATE_FILE, today = ge
     if (ok) delete members[p.key]; // se voltar, a contagem recomeca
     const reason = `${INACTIVITY_DAYS} dias sem mandar mensagem no grupo${p.lastDate ? ` (ultima em ${p.lastDate})` : ''}`;
     logBotAction({ tipo: 'expulsao', jid: p.jid, nome: nameOf(p), resumo: ok ? `EU removi ${nameOf(p)} do grupo, de forma automatica: ${reason}` : `tentei remover ${nameOf(p)} do grupo por ${reason}, mas NAO consegui` });
-    if (!ok) console.error(`[inatividade] O WhatsApp recusou a remocao de ${nameOf(p)}; tento de novo amanha.`);
+    if (!ok) console.log(`[inatividade] O WhatsApp recusou a remocao de ${nameOf(p)}; tento de novo amanha.`);
   }
   saveState(stateFile, { groupJid: group, lastCheck: today, members });
-  if (!removed.length) return;
-  const sent = await sock.sendMessage(group, { text: buildRemovalText(removed.map(nameOf)), mentions: removed.filter((p) => !p.name).map((p) => p.jid) });
-  if (sent?.key?.id) sentByBot.add(sent.key.id);
 }

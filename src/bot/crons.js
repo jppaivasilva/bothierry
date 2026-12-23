@@ -245,7 +245,7 @@ cron.schedule(
 cron.schedule(
   '0 11-20 * * *',
   () => {
-    if (botState.sock) checkInactivity(botState.sock).catch((err) => console.error('Erro na regra dos 90 dias sem mensagem (cron):', err));
+    if (botState.sock) checkInactivity(botState.sock).catch((err) => console.log('Erro na regra dos 90 dias sem mensagem (cron):', err));
   },
   CRON_OPTIONS
 );

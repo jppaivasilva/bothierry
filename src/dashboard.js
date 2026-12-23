@@ -1400,7 +1400,7 @@ async function refresh() {
     estreia_gtavi: 'Cartão da estreia do GTA VI (19/11, 00h)',
   };
   const cronsBody = document.getElementById('cronsBody');
-  const cronRows = Object.entries(CRON_LABELS).map(([key, label]) => {
+  const cronRows = Object.entries(CRON_LABELS).filter(([key]) => key !== 'inatividade' || isAdminUser).map(([key, label]) => {
     const ts = data.cronLastRuns[key];
     return '<tr><td>' + label + '</td><td>' + (ts ? fmtTime(ts) : '— ainda não rodou') + '</td></tr>';
   });
