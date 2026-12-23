@@ -8,9 +8,9 @@ d.node('C',MX,442,MW,H_,'💾 backups/ na VM','7 mais recentes','hot')
 d.node('D',MX,578,MW,H_,'Destino no Drive configurado?','BACKUP_RCLONE_REMOTE','dec')
 d.node('F',1030,578,330,H_,'fim','fica só a cópia local','end')
 # tres camadas
-d.node('L1',40,780,400,140,'1 · Diário','o completo do dia na raiz da pasta<br/>apaga com mais de 15 dias<br/>(só os bothierry-*.tar.gz)','hot')
-d.node('L2',500,780,400,140,'2 · Mensal','o 1º backup de cada mês<br/>vai para mensais/<br/>guardado PARA SEMPRE','hot')
-d.node('L3',960,780,400,140,'3 · Histórico de mensagens','archive/ copiado de forma incremental<br/>só envia arquivo novo ou que cresceu<br/>NUNCA apaga nada','hot')
+d.node('L1',40,770,400,160,'1 · Diário','o completo do dia na raiz da pasta<br/>apaga com mais de 15 dias<br/>falhou? tenta 3 vezes e, se preciso,<br/>reenvia na noite seguinte','hot')
+d.node('L2',500,770,400,160,'2 · Mensal','o 1º backup de cada mês<br/>vai para mensais/<br/>guardado PARA SEMPRE','hot')
+d.node('L3',960,770,400,160,'3 · Histórico de mensagens','archive/ copiado de forma incremental<br/>só envia arquivo novo ou que cresceu<br/>NUNCA apaga nada','hot')
 d.node('W',960,970,400,H_,'Arquivo local menor que o do Drive?','sinal de truncamento ou corrupção','dec')
 d.node('X',960,1110,400,100,'⚠️ não envia','a cópia boa fica intacta · aviso em Erros recentes','warn')
 d.node('T',40,970,860,240,'☁️ Google Drive · pasta bothierry-backups/',

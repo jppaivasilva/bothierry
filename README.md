@@ -211,6 +211,7 @@ Tudo em arquivos na pasta do projeto, **na VM** (a maioria está no `.gitignore`
 | `.env` | chaves e senhas (veja [seção 8](#8-configuração-env)) | não |
 | `messages.jsonl` | mensagens dos últimos **14 dias** ("janela quente", uma linha JSON por mensagem, texto incluso) | não |
 | `archive/messages-AAAA-MM.jsonl` | mensagens mais antigas, um arquivo por mês (arquiva ao iniciar e todo dia às 03h) | não |
+| `backup_log.json` | resultado de cada backup (90 dias), pra aba *Backup* do painel | não |
 | `backups/` | backups diários `.tar.gz` (7 mais recentes); no Google Drive: diários (15 dias), `mensais/` (para sempre) e `historico/archive/` (incremental, nunca apagado) | não |
 | `metrics.jsonl` | métricas do painel, 30 dias de retenção | não |
 | `events.json` | eventos, confirmados e ausentes | não |
@@ -350,6 +351,7 @@ A sessão é um cookie assinado com HMAC (30 dias), com o papel dentro da assina
 - **Atividade** — tendência por pessoa (7/14/30 dias) e mapa de calor (dia da semana × hora).
 - **Agente** *(só root)* — a **fila de respostas** (na fila, enviadas e não entregues em 24 h, reenvios, esperas por reconexão) e o que o agente fez em cada pergunta: passos, funções consultadas, custo, tempo e erros (📷 = pergunta com foto).
 - **Consumo** *(só root)* — também mostra a **trava mensal de gasto**: passou do limite do mês de calendário (padrão US$ 10,00 estimado; `AI_MONTHLY_BUDGET_USD` no `.env`, `0` desliga) a IA pausa até o dia 1º, com aviso único em *Erros recentes* — custo estimado da OpenAI (hoje, 7 dias, este mês, 30 dias, total), custo por dia (com os valores nas barras e as datas) e por funcionalidade/modelo. Estimativa a partir dos tokens registrados; o valor oficial é o do painel da OpenAI. Modelo sem preço na tabela de `src/usage.js` aparece só com os tokens ("+?").
+- **Backup** *(só root)* — os últimos dias, um por linha: se o backup está na **VM** e no **Google Drive** (a lista do Drive é conferida na hora; se ele não responder, vale a última conferência), com tamanho, tentativas e o motivo da falha. Dados em `src/backupLog.js`.
 - **Versões** *(só root)* — histórico dos PRs mergeados (título, resumo em português, data e hash), com a versão que está no ar marcada. **Ao abrir um PR novo, acrescente uma entrada em `changelog.json`** (`pr`, `titulo`, `resumo`); sem ela a aba mostra só o título do PR.
 - **Nuvem** — nuvem de palavras do dia (escolha a data); palavras maiores = mais faladas.
 - **Aniversários** — visão em tela cheia: uma **faixa com os próximos 6 aniversários** (foto grande, data com dia da semana, signo e "em N dias"; o primeiro em destaque, e laranja com 🎉 se for hoje), um **resumo** (quantos cadastrados, quantos neste mês, mês mais cheio) ao lado de um **gráfico de aniversários por mês** (toque numa barra pra ir até o mês) e os **12 meses em cartões do mesmo tamanho**, como uma linha do tempo em dois trilhos: **janeiro a junho em cima e julho a dezembro embaixo** (6 por linha em tela larga; 4, 3, 2 ou 1 colunas em telas menores, sempre com a mesma altura). A faixa colorida no topo de cada cartão mostra a posição no ano: cinza para os meses que já passaram, azul-roxo para os próximos e mais forte para o mês atual (que também ganha contorno azul); mês sem aniversário mostra "Sem aniversários 🎈". Cada pessoa mostra o dia + dia da semana, a foto, o nome padronizado, o signo e quanto falta (✓ se já passou este ano). Busca por nome (a busca esconde a faixa e o resumo). O admin também faz aqui a ligação aniversariante → membro. Pessoa adicionada na mão que depois manda mensagem no grupo é **juntada** ao membro real (mesmo nome de exibição): ligação e foto passam pra ele.
@@ -529,7 +531,9 @@ rclone size gdrive:bothierry-backups     # tamanho total
 pm2 logs Bothierry --lines 300 --nostream | grep -i backup   # linhas "💾 Backup: ..." do cron das 03h40
 ```
 
-A aba **Sistema** do painel mostra a última execução do cron `backup`, e erros (Drive fora do ar, arquivo de histórico menor que o do Drive) aparecem em *Erros recentes*. Se `remoteError` vier preenchido, a cópia local foi feita mas o envio ao Drive falhou.
+A aba **Backup** do painel *(só root)* mostra dia a dia o que está na VM e no Drive. O resultado de cada noite fica em `backup_log.json` (só na VM). Se a cópia falhar, o bot **tenta mais duas vezes** (1 e 5 minutos depois) e, na noite seguinte, **reenvia os dias que ainda estão na VM e faltam no Drive**.
+
+A aba **Sistema** mostra a última execução do cron `backup`, e erros (Drive fora do ar, arquivo de histórico menor que o do Drive) aparecem em *Erros recentes*. Se `remoteError` vier preenchido, a cópia local foi feita mas o envio ao Drive falhou.
 
 #### Restaurar
 

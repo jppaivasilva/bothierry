@@ -35,6 +35,7 @@ group_photo_backups/
 openai_usage.jsonl
 news_sent.json
 backups/
+backup_log.json
 agent_traces.jsonl
 agent_memory.json
 reminders.json

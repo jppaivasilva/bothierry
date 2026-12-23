@@ -5,7 +5,8 @@ import os from 'os';
 import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { runBackup, syncHistorico, ensureMonthlySnapshot } from '../src/backup.js';
+import { runBackup, syncHistorico, ensureMonthlySnapshot, getBackupOverview } from '../src/backup.js';
+import { buildBackupDays, loadBackupLog } from '../src/backupLog.js';
 
 const real = promisify(execFile);
 
@@ -122,4 +123,100 @@ test('sem destino configurado: so o backup local; mantem 7 cópias', async () =>
   assert.equal(out.monthly, null);
   assert.equal(out.historico, null);
   assert.equal(fs.readdirSync(path.join(root, 'backups')).length, 7);
+});
+
+const NO_WAIT = [0, 0];
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+const daysAgo = (n) => new Date(Date.parse(`${today()}T12:00:00Z`) - n * 86400000).toISOString().slice(0, 10);
+const tarName = (day) => `bothierry-${day}.tar.gz`;
+// rclone copy falha nas primeiras `times` chamadas
+function flaky(d, times) {
+  let left = times;
+  return async (cmd, args, opts) => {
+    if (cmd === 'rclone' && args[0] === 'copy' && left-- > 0) throw Object.assign(new Error('Command failed: rclone copy'), { killed: true });
+    return d.exec(cmd, args, opts);
+  };
+}
+
+test('copia pro Drive que falha e tentada de novo na mesma noite', async () => {
+  const root = makeRoot();
+  const d = fakeDrive();
+  const out = await runBackup({ root, rcloneRemote: R, exec: flaky(d, 2), retryDelaysMs: NO_WAIT });
+  assert.equal(out.remote, true);
+  assert.equal(out.attempts, 3);
+  const e = loadBackupLog(root).days[today()];
+  assert.deepEqual([e.local, e.remote, e.attempts, e.remoteError], ['ok', 'ok', 3, null]);
+});
+
+test('falhou em todas: fica registrado, nao limpa o Drive, e a rodada seguinte reenvia so o que falta', async () => {
+  const root = makeRoot();
+  const d = fakeDrive();
+  const out = await runBackup({ root, rcloneRemote: R, exec: flaky(d, 99), retryDelaysMs: NO_WAIT });
+  assert.equal(out.remote, false);
+  assert.equal(out.attempts, 3);
+  assert.ok(!d.calls.some((c) => c[0] === 'delete'));
+  const e = loadBackupLog(root).days[today()];
+  assert.equal(e.remote, 'erro');
+  assert.match(e.remoteError, /tempo limite/);
+
+  fs.writeFileSync(path.join(root, 'backups', tarName(daysAgo(5))), 'velho');
+  fs.writeFileSync(path.join(root, 'backups', tarName(daysAgo(1))), 'ja esta la');
+  d.files.set(`${R}/${tarName(daysAgo(1))}`, 10);
+  const next = await runBackup({ root, rcloneRemote: R, exec: d.exec });
+  assert.deepEqual(next.resent, { enviados: [daysAgo(5)], erros: [] });
+  assert.equal(d.files.get(`${R}/${tarName(daysAgo(5))}`), 5);
+  assert.equal(loadBackupLog(root).days[daysAgo(5)].late, true);
+});
+
+test('tar com codigo 1 (arquivo mudou durante a leitura) nao impede a copia; outro erro nao deixa arquivo pela metade', async () => {
+  const root = makeRoot();
+  const d = fakeDrive();
+  const tarExit = (code) => async (cmd, args, opts) => {
+    const r = await d.exec(cmd, args, opts);
+    if (cmd === 'tar') throw Object.assign(new Error('tar: file changed as we read it'), { code });
+    return r;
+  };
+  assert.equal((await runBackup({ root, rcloneRemote: R, exec: tarExit(1) })).remote, true);
+  const root2 = makeRoot();
+  await assert.rejects(runBackup({ root: root2, rcloneRemote: R, exec: tarExit(2) }));
+  assert.deepEqual(fs.readdirSync(path.join(root2, 'backups')), []);
+  assert.equal(loadBackupLog(root2).days[today()].local, 'erro');
+});
+
+test('situacao de cada dia, sem registro anterior (caso real de 23/12/2026)', () => {
+  const drive = {};
+  for (let i = 9; i <= 23; i++) if (i !== 10 && i !== 18) drive[`2026-12-${String(i).padStart(2, '0')}`] = 22e6;
+  const local = new Map();
+  for (let i = 17; i <= 23; i++) local.set(`2026-12-${i}`, { bytes: 22e6, mtimeMs: 1 });
+  const base = { log: { days: {}, drive: null }, local, drive, remoteConfigured: true, keepRemoteDays: 15 };
+  const days = buildBackupDays({ ...base, now: Date.parse('2026-12-23T18:00:00Z') });
+  assert.equal(days.length, 15);
+  const by = Object.fromEntries(days.map((x) => [x.day, x.status]));
+  assert.equal(by['2026-12-18'], 'so_vm');
+  assert.equal(by['2026-12-10'], 'sem_copia');
+  assert.equal(days.filter((x) => x.status === 'ok').length, 13);
+  // antes das 03h40 o dia novo esta aguardando; bem depois, sem nada, e problema
+  assert.equal(buildBackupDays({ ...base, now: Date.parse('2026-12-24T05:00:00Z') })[0].status, 'aguardando');
+  assert.equal(buildBackupDays({ ...base, now: Date.parse('2026-12-24T12:00:00Z') })[0].status, 'sem_copia');
+});
+
+test('dia copiado que a limpeza de 15 dias tirou do Drive continua como feito; sumiu antes disso, nao', () => {
+  const log = { days: { '2026-12-01': { local: 'ok', remote: 'ok', remoteAt: 1 }, '2026-12-20': { local: 'ok', remote: 'ok', remoteAt: 1 } }, drive: null };
+  const days = buildBackupDays({ log, local: new Map(), drive: {}, driveAt: 5, remoteConfigured: true, keepRemoteDays: 15, now: Date.parse('2026-12-23T18:00:00Z') });
+  const by = Object.fromEntries(days.map((x) => [x.day, x]));
+  assert.deepEqual([by['2026-12-01'].status, by['2026-12-01'].drive], ['ok', 'expirou']);
+  assert.equal(by['2026-12-20'].status, 'sem_copia');
+});
+
+test('painel: se o Drive nao responde, usa a ultima lista guardada', async () => {
+  const root = makeRoot();
+  const d = fakeDrive();
+  await runBackup({ root, rcloneRemote: R, exec: d.exec });
+  const down = async () => { throw new Error('sem rede'); };
+  const o = await getBackupOverview({ root, rcloneRemote: R, exec: down, cacheMs: 0 });
+  assert.equal(o.drive.live, false);
+  assert.equal(o.drive.count, 1);
+  assert.equal(o.days[0].status, 'ok');
+  const ok = await getBackupOverview({ root, rcloneRemote: R, exec: d.exec, cacheMs: 0 });
+  assert.equal(ok.drive.live, true);
 });

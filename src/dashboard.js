@@ -14,6 +14,7 @@ import { formatDisplayName } from './displayNames.js';
 import { buildWordCloud } from './wordcloud.js';
 import { qrToSvg } from './pairingQr.js';
 import { getVersionHistory } from './versions.js';
+import { getBackupOverview } from './backup.js';
 import { buildProfile } from './profile.js';
 import { computeWrapped } from './wrapped.js';
 import { renderWrappedPersonCard } from './wrappedCard.js';
@@ -596,6 +597,16 @@ ${FAVICON_TAGS}
   .tag-manual { background: rgba(0,122,255,.14); color: var(--accent-blue); }
   .tag-auto { background: rgba(52,199,89,.16); color: #1f8f3d; }
   .tag-none { background: rgba(255,59,48,.12); color: #d70015; }
+  .bk-row { display: grid; grid-template-columns: 92px 120px minmax(0, 1fr) minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--divider); font-size: 13px; }
+  .bk-row:first-child { border-top: none; }
+  .bk-day b { font-size: 15px; } .bk-day small { color: var(--text-secondary); font-weight: 600; }
+  .bk-tag { justify-self: start; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .bk-ok { background: rgba(52,199,89,.16); color: #1a7a34; }
+  .bk-so_vm { background: rgba(255,149,0,.18); color: #9a5200; }
+  .bk-sem_copia { background: rgba(255,59,48,.12); color: #d70015; }
+  .bk-aguardando, .bk-desconhecido { background: rgba(118,118,128,.14); color: var(--text-secondary); }
+  .bk-err { grid-column: 3 / -1; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+  @media (max-width: 640px) { .bk-row { grid-template-columns: minmax(0, 1fr) auto; } .bk-tag { justify-self: end; } .bk-row > .bk-place, .bk-err { grid-column: 1 / -1; } }
   .menu-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .ver-item { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; margin-bottom: 10px; border-radius: 16px; background: var(--glass-bg); border: 1px solid var(--glass-border); }
   .ver-num { flex: none; min-width: 52px; text-align: center; font-size: 13px; font-weight: 800; color: var(--accent-blue); background: rgba(0,122,255,.1); border-radius: 999px; padding: 4px 10px; }
@@ -716,6 +727,7 @@ ${FAVICON_TAGS}
       <button class="tab-btn" data-tab="server">Servidor</button>
       <button class="tab-btn admin-only" data-tab="usage">Consumo</button>
       <button class="tab-btn admin-only" data-tab="agent">Agente</button>
+      <button class="tab-btn admin-only" data-tab="backup">Backup</button>
       <button class="tab-btn admin-only" data-tab="versions">Versões</button>
     </div>
 
@@ -967,6 +979,16 @@ ${FAVICON_TAGS}
   </div>
   </div>
 
+  <div id="tab-backup" class="tab-panel">
+  <div class="sub" id="backupSub">Backup de todo dia às 03h40 · só o root vê esta aba</div>
+  <div class="cards" id="backupCards"></div>
+  <div class="chart-box">
+    <div class="title">Dia a dia</div>
+    <div class="ver-desc" id="backupNote"></div>
+    <div id="backupDays" style="margin-top:10px;"></div>
+  </div>
+  </div>
+
   <div id="tab-versions" class="tab-panel">
   <div class="sub">Histórico do que foi implementado, um item por PR mergeado · só o root vê esta aba</div>
   <div id="versionsList"></div>
@@ -1019,6 +1041,7 @@ document.querySelectorAll('.tabs:not(#rankingToggle) > .tab-btn').forEach((btn) 
     if (btn.dataset.tab === 'server' && systemHistoryChart) systemHistoryChart.resize();
     if (btn.dataset.tab === 'cloud') loadCloud();
     if (btn.dataset.tab === 'versions') loadVersions();
+    if (btn.dataset.tab === 'backup') loadBackup();
     if (btn.dataset.tab === 'usage') loadUsage();
     if (btn.dataset.tab === 'agent') loadAgent();
     if (btn.dataset.tab === 'members') loadMembers();
@@ -1975,6 +1998,45 @@ async function loadAgent() {
     }).join('') : '<div class="ver-desc">Ainda sem perguntas.</div>';
   } catch (err) {
     document.getElementById('agentSub').textContent = 'Não consegui carregar o agente.';
+  }
+}
+
+// ---------- Backup (admin) ----------
+const BK_STATUS = { ok: '✅ Feito', so_vm: '⚠️ Só na VM', sem_copia: '❌ Sem cópia', aguardando: '⏳ Aguardando', desconhecido: 'Drive não respondeu' };
+const BK_VM = { guardado: 'guardado', apagado: 'já saiu pela limpeza', falhou: 'falhou ao criar', nao_tem: 'não tem' };
+const BK_DRIVE = { ok: 'guardado', expirou: 'já saiu pela limpeza', falta: 'não tem', desligado: 'cópia desligada', desconhecido: 'não deu pra conferir' };
+function bkMb(bytes) { return (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB'; }
+async function loadBackup() {
+  const sub = document.getElementById('backupSub');
+  sub.textContent = 'Conferindo a VM e o Google Drive…';
+  try {
+    const b = await fetch('/api/admin/backups').then((r) => r.json());
+    if (!b.days) { sub.textContent = 'Não consegui carregar os backups.'; return; }
+    sub.textContent = 'Backup de todo dia às 03h40 · só o root vê esta aba';
+    const dm = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+    const card = (label, value, text, color) => '<div class="card"><div class="label"><span class="dot" style="--dot-color:' + color + '"></span>' + label + '</div><div class="value" style="font-size:26px;">' + value + '</div><div class="label">' + text + '</div></div>';
+    const last = b.days.find((d) => d.status === 'ok');
+    const bad = b.days.filter((d) => d.status === 'so_vm' || d.status === 'sem_copia');
+    document.getElementById('backupCards').innerHTML =
+      card('Último backup completo', last ? dm(last.day) : '—', last ? (last.bytes ? bkMb(last.bytes) : '') + (last.at ? ' · às ' + fmtTime(last.at).slice(-8, -3) : '') : 'nenhum ainda', last ? 'var(--accent-green)' : 'var(--accent-red)') +
+      card('No Google Drive', b.drive.configured ? (b.drive.count === null ? '?' : String(b.drive.count)) : '—', b.drive.configured ? 'diários guardados por ' + b.keepRemoteDays + ' dias' : 'cópia desligada', 'var(--accent-blue)') +
+      card('Na VM', String(b.localCount), 'guarda os ' + b.keepLocal + ' mais recentes', 'var(--accent-purple)') +
+      card('Dias com problema', String(bad.length), bad.length ? bad.slice(0, 4).map((d) => dm(d.day)).join(', ') + (bad.length > 4 ? '…' : '') : 'nenhum', bad.length ? 'var(--accent-orange)' : 'var(--accent-green)');
+    document.getElementById('backupNote').textContent = !b.drive.configured
+      ? 'A cópia pro Google Drive está desligada (BACKUP_RCLONE_REMOTE no .env da VM).'
+      : b.drive.live ? 'Conferido agora no Google Drive. O que ficar só na VM é reenviado na noite seguinte.'
+        : 'O Google Drive não respondeu agora. ' + (b.drive.at ? 'Mostrando a última conferência, de ' + fmtTime(b.drive.at).slice(0, -3) + '.' : 'Mostrando só o que a VM sabe.');
+    document.getElementById('backupDays').innerHTML = b.days.length ? b.days.map((d) => {
+      const extra = d.drive === 'ok' && d.late ? ' (enviado depois)' : d.drive === 'ok' && d.attempts > 1 ? ' (na ' + d.attempts + 'ª tentativa)' : '';
+      const waiting = d.status === 'aguardando';
+      return '<div class="bk-row"><div class="bk-day"><b>' + dm(d.day) + '</b> <small>' + WEEKDAY_SHORT[new Date(d.day + 'T12:00:00Z').getUTCDay()] + '</small></div>' +
+        '<span class="bk-tag bk-' + d.status + '">' + BK_STATUS[d.status] + '</span>' +
+        '<div class="bk-place">VM: ' + (waiting && d.vm === 'nao_tem' ? 'roda às 03h40' : BK_VM[d.vm]) + (d.vm === 'guardado' && d.bytes ? ' · ' + bkMb(d.bytes) : '') + '</div>' +
+        '<div class="bk-place">Drive: ' + (waiting ? 'aguardando' : BK_DRIVE[d.drive]) + extra + '</div>' +
+        (d.error ? '<div class="bk-err">' + escapeHtml(d.error) + '</div>' : '') + '</div>';
+    }).join('') : '<div class="ver-desc">Nenhum backup ainda.</div>';
+  } catch (err) {
+    sub.textContent = 'Não consegui carregar os backups.';
   }
 }
 
@@ -3011,6 +3073,14 @@ export function startDashboardServer(
     } else if (req.url === '/api/admin/versions' && req.method === 'GET') {
       if (!isAdmin(req)) return sendJson(res, 403, { error: 'só o administrador pode ver isso' });
       sendJson(res, 200, getVersionHistory());
+    } else if (req.url === '/api/admin/backups' && req.method === 'GET') {
+      if (!isAdmin(req)) return sendJson(res, 403, { error: 'só o administrador pode ver isso' });
+      getBackupOverview()
+        .then((data) => sendJson(res, 200, data))
+        .catch((err) => {
+          console.error('Erro ao montar a aba Backup:', err);
+          sendJson(res, 500, { error: 'não consegui ler os backups' });
+        });
     } else if (req.url === '/api/admin/usage' && req.method === 'GET') {
       if (!isAdmin(req)) return sendJson(res, 403, { error: 'só o administrador pode ver isso' });
       sendJson(res, 200, getUsageSummary());

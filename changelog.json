@@ -523,5 +523,10 @@
   "pr": 111,
   "titulo": "Foto do grupo de volta e pedidos sem duplicar",
   "resumo": "A foto do grupo com a notícia do dia volta a funcionar com um modelo de imagem novo (o antigo foi desligado pela OpenAI). O !resumo, os avisos de insulto, a regra do iPhone e a escolha das notícias também trocam de modelo, porque o atual sai do ar em 14/01. E, se o bot demorar e precisar refazer uma pergunta, ele não grava mais o mesmo lembrete ou tarefa duas vezes."
+ },
+ {
+  "pr": 112,
+  "titulo": "Aba Backup no painel",
+  "resumo": "Nova aba (só pro root) que mostra, dia a dia, se o backup foi feito na VM e se chegou ao Google Drive. Se a cópia pro Drive falhar, o bot tenta mais duas vezes na mesma noite, e o que ainda faltar é reenviado na noite seguinte."
  }
 ]
