@@ -178,6 +178,7 @@ Tudo em `src/` (JavaScript, módulos ES):
 | `pairingQr.js` | Guarda o QR de pareamento do WhatsApp e o desenha em SVG pro painel (só admin) quando o bot está deslogado |
 | `gameNews.js` | **Notícias de games** (12h e 19h): lê os feeds RSS em português (IGN Brasil, Canaltech Games), a IA escolhe/ranqueia pelo interesse do grupo, e o bot manda o link **com a miniatura** (a previa é montada à mão e só manda notícia que tenha imagem). Não repete (`news_sent.json`, só na VM). Estrutura por assunto (`TOPICS`) pra entrarem outros |
 | `appleUpdates.js` · `bot/appleUpdatesFlow.js` | **Atualizações da Apple**: confere a cada minuto o feed oficial de lançamentos e avisa no grupo quando sai versão final do iOS, iPadOS, watchOS ou macOS (versão e data; o que sai junto vai numa mensagem só). Beta e RC ficam de fora. Não repete (`apple_updates_state.json`, só na VM) |
+| `inactivity.js` · `bot/inactivityFlow.js` | **Regra dos 90 dias**: quem passa 90 dias sem mandar mensagem no grupo é removido, sem aviso antes; o bot só conta no grupo quem saiu e por quê. A contagem começa em 01/01/2027 (`COUNT_FROM`) ou no dia em que a pessoa entrou, o que for mais recente. Admins e o próprio bot ficam de fora; figurinha, foto e áudio contam, reação e voto em enquete não. O bot precisa ser admin. Guarda quando cada um entrou em `inactivity_state.json` (só na VM) |
 | `thanks.js` | "Obrigado @Nicholas": 3 agradecimentos seguidos ao Nicholas → o bot manda de 8 a 12 mensagens "Obrigado @Nicholas", uma a cada 2 s, marcando ele (espera 10 min antes de repetir) |
 | `usage.js` | Registra cada chamada à OpenAI (tokens + custo **estimado** pela tabela de preços do arquivo) em `openai_usage.jsonl` (só na VM) e resume pra aba **Consumo**; a funcionalidade vem do nome da função que chamou |
 | `versions.js` | Histórico de versões da aba **Versões** (só root): lê os PRs mergeados (merge ou squash) do git da VM e junta com o texto em português de `changelog.json` |
@@ -258,6 +259,7 @@ Todas dentro do processo do bot (`node-cron`, fuso `America/Sao_Paulo`, tolerân
 | 08:00 (seg–sex; mais as datas extras de fim de semana em `morning.js`) | bom dia + feriado nacional + **cartão de previsão do tempo** (imagem; se falhar, vai em texto), que também sai como **status do grupo** |
 | 08:00 (seg e qua) | atualiza a foto do grupo com a notícia do dia (via IA) |
 | 09:00 | aviso de aniversariantes (**cartão em imagem** com a foto; texto se falhar) + renomeia o grupo; o cartão também vira **status do grupo** |
+| 11:00 | **regra dos 90 dias**: remove quem passou do prazo (se falhar, tenta de novo de hora em hora até as 20h) |
 | 18:00 (seg–sex) | ranking do expediente (08h–18h), seguido do **cartão da nuvem de palavras do dia** (pula se o dia teve menos de 5 palavras diferentes) |
 | 18:05 (sexta) | ranking semanal |
 | 10:00 (do dia 27 ao fim do mês) | **lembrete da conta de luz** do Daniel Guimarães: cartão do Bothierry tentando cortar a luz dele, marcando ele (JID achado pelo nome no histórico do grupo, ou `LIGHT_BILL_JID`), e logo depois o mesmo cartão com uma **cobrança no privado** dele; se o cartão falhar, vai só o texto |
