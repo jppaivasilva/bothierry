@@ -1,5 +1,5 @@
 // Regra dos 90 dias: quem passa 90 dias sem mandar mensagem no grupo e removido.
-// Aqui fica so a conta (quem avisar, quem remover); o envio esta em bot/inactivityFlow.js.
+// Aqui fica so a conta (quem remover); o envio esta em bot/inactivityFlow.js.
 
 // A contagem comeca aqui: silencio de antes desta data nao conta pra ninguem.
 // Pra valer tambem o silencio anterior, basta recuar COUNT_FROM (o historico do bot comeca em 2026-09-02);
@@ -7,9 +7,8 @@
 export const COUNT_FROM = '2027-01-01';
 export const ENFORCE_FROM = '2027-01-01';
 export const INACTIVITY_DAYS = 90;
-export const WARNING_DAYS = 7; // aviso com esta antecedencia; ninguem sai sem ter sido avisado
 
-const DEFAULT_RULE = { countFrom: COUNT_FROM, enforceFrom: ENFORCE_FROM, days: INACTIVITY_DAYS, warningDays: WARNING_DAYS };
+const DEFAULT_RULE = { countFrom: COUNT_FROM, enforceFrom: ENFORCE_FROM, days: INACTIVITY_DAYS };
 
 const digitsOf = (jid) => String(jid ?? '').split('@')[0].split(':')[0];
 const latest = (...dates) => dates.filter(Boolean).sort().pop();
@@ -35,53 +34,28 @@ export function lastMessages(records) {
 }
 
 /**
- * Decide o que fazer hoje. `state` e o que foi salvo na ultima conferencia (null na primeira):
- *   { lastCheck, members: { id: { since, warnedAt } } }
+ * Decide quem sai hoje. `state` e o que foi salvo na ultima conferencia (null na primeira):
+ *   { members: { id: { since } } }
  * `since` e quando a pessoa entrou no grupo (quem ja estava na primeira conferencia conta desde countFrom).
- * Devolve { toWarn, toRemove, members }; toWarn e toRemove trazem { jid, key, name, lastDate, removeOn }.
+ * Devolve { toRemove, members }; toRemove traz { jid, key, name, lastDate }.
  */
 export function planInactivity({ participants, last, state, today, botIds = [], rule = DEFAULT_RULE }) {
-  // Se o bot ficou um dia ou mais sem conferir, pode ter perdido a mensagem de quem respondeu ao aviso:
-  // os avisos antigos deixam de valer e a pessoa ganha o prazo inteiro de novo.
-  const missedDays = !!state?.lastCheck && addDays(state.lastCheck, 1) < today;
   const members = {};
-  const toWarn = [];
   const toRemove = [];
 
   for (const p of participants) {
     const ids = idsOf(p);
     const key = digitsOf(p.id);
     const saved = ids.map((id) => state?.members?.[id]).find(Boolean);
-    const member = { since: saved?.since || (state ? today : rule.countFrom) };
-    members[key] = member;
+    const since = saved?.since || (state ? today : rule.countFrom);
+    members[key] = { since };
     if (p.admin || ids.some((id) => botIds.map(digitsOf).includes(id))) continue;
 
     const lastMessage = ids.map((id) => last.get(id)).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date)).pop();
-    const deadline = latest(addDays(latest(rule.countFrom, member.since, lastMessage?.date), rule.days), rule.enforceFrom);
-    if (today < addDays(deadline, -rule.warningDays)) continue;
-
-    const person = { jid: p.id, key, name: lastMessage?.name || null, lastDate: lastMessage?.date || null };
-    if (!saved?.warnedAt || missedDays) {
-      toWarn.push({ ...person, removeOn: latest(deadline, addDays(today, rule.warningDays)) });
-      continue;
-    }
-    member.warnedAt = saved.warnedAt;
-    if (today >= latest(deadline, addDays(saved.warnedAt, rule.warningDays))) toRemove.push(person);
+    const deadline = latest(addDays(latest(rule.countFrom, since, lastMessage?.date), rule.days), rule.enforceFrom);
+    if (today >= deadline) toRemove.push({ jid: p.id, key, name: lastMessage?.name || null, lastDate: lastMessage?.date || null });
   }
-  return { toWarn, toRemove, members };
-}
-
-const dayMonth = (date) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
-const mention = (person) => `@${digitsOf(person.jid)}`;
-
-export function buildWarningText(people) {
-  const lines = people.map((p) => `• ${mention(p)}: até ${dayMonth(p.removeOn)}`);
-  return (
-    `⏳ *Regra dos ${INACTIVITY_DAYS} dias*\n\n` +
-    `Quem passa ${INACTIVITY_DAYS} dias sem mandar mensagem é removido do grupo. Está acabando o prazo de:\n\n` +
-    `${lines.join('\n')}\n\n` +
-    'Pra ficar, é só mandar qualquer mensagem aqui antes dessa data (reação não conta). 😉'
-  );
+  return { toRemove, members };
 }
 
 export function buildRemovalText(names) {

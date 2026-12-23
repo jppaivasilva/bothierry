@@ -46,65 +46,54 @@ function world({ participants, records = [], refuse = false }) {
 const BOT = person(99, { admin: 'admin' });
 const TALKER = person(50);
 
-test('silencio de antes de 01/01/2027 nao conta: aviso em 25/03 e remocao em 01/04', async () => {
+test('silencio de antes de 01/01/2027 nao conta: remocao em 01/04, sem aviso antes', async () => {
   const w = world({ participants: [BOT, TALKER, person(1), person(2)], records: [msg(1, '2026-09-05')] });
-  await w.run('2026-12-24', '2027-03-24');
-  assert.equal(w.sent.length, 0);
-  await w.run('2027-03-25', '2027-03-31');
-  assert.equal(w.sent.length, 1);
-  assert.equal(w.sent[0].day, '2027-03-25');
-  assert.deepEqual(w.sent[0].mentions, ['1@lid', '2@lid']);
-  assert.match(w.sent[0].text, /@1: até 01\/04/);
-  assert.equal(w.removed.length, 0);
+  await w.run('2026-12-24', '2027-03-31');
+  assert.equal(w.sent.length + w.removed.length, 0);
   await w.check('2027-04-01');
   assert.deepEqual(w.removed.map((r) => r.jid), ['1@lid', '2@lid']);
-  assert.match(w.sent[1].text, /Pessoa 1 e @2 foram removidos/);
-  assert.deepEqual(w.sent[1].mentions, ['2@lid']);
+  assert.equal(w.sent.length, 1);
+  assert.match(w.sent[0].text, /Pessoa 1 e @2 foram removidos/);
+  assert.deepEqual(w.sent[0].mentions, ['2@lid']);
 });
 
-test('quem responde ao aviso fica, e o prazo recomeca', async () => {
+test('uma mensagem recomeca os 90 dias', async () => {
   const w = world({ participants: [BOT, TALKER, person(1)], records: [msg(1, '2027-03-31')] });
-  await w.run('2027-01-01', '2027-06-21');
-  assert.equal(w.removed.length, 0);
-  assert.equal(w.sent.length, 1);
-  await w.run('2027-06-22', '2027-06-29');
+  await w.run('2027-01-01', '2027-06-29');
   assert.deepEqual(w.removed, [{ day: '2027-06-29', jid: '1@lid' }]);
+});
+
+test('quem foi removido e voltou ganha 90 dias de novo', async () => {
+  const w = world({ participants: [BOT, TALKER, person(1)] });
+  await w.run('2027-01-01', '2027-04-01');
+  w.participants = [...w.participants, person(1)];
+  await w.run('2027-04-02', '2027-07-01');
+  assert.deepEqual(w.removed.map((r) => r.day), ['2027-04-01', '2027-07-01']);
 });
 
 test('admins e o proprio bot nunca entram na conta', () => {
   const participants = [person(1, { admin: 'admin' }), person(2, { admin: 'superadmin' }), person(99)];
   const r = plan({ participants, today: '2028-01-01', botIds: ['99:3@lid'] });
-  assert.deepEqual([r.toWarn, r.toRemove], [[], []]);
+  assert.deepEqual(r.toRemove, []);
 });
 
 test('quem entrou depois ganha 90 dias a partir da entrada', () => {
-  const state = { lastCheck: '2027-05-31', members: {} };
-  const { members } = plan({ state, today: '2027-06-01' });
+  const { members } = plan({ state: { members: {} }, today: '2027-06-01' });
   assert.equal(members['1'].since, '2027-06-01');
-  assert.deepEqual(keys(plan({ state: { lastCheck: '2027-08-21', members }, today: '2027-08-22' }).toWarn), []);
-  assert.deepEqual(keys(plan({ state: { lastCheck: '2027-08-22', members }, today: '2027-08-23' }).toWarn), ['1']);
-});
-
-test('ninguem sai sem 7 dias de aviso, e bot fora do ar renova o aviso', () => {
-  const first = plan({ state: { lastCheck: '2027-07-31', members: { 1: { since: '2027-01-01' } } }, today: '2027-08-01' });
-  assert.equal(first.toRemove.length, 0);
-  assert.equal(first.toWarn[0].removeOn, '2027-08-08');
-  const members = { 1: { since: '2027-01-01', warnedAt: '2027-08-01' } };
-  assert.deepEqual(keys(plan({ state: { lastCheck: '2027-08-07', members }, today: '2027-08-08' }).toRemove), ['1']);
-  const gap = plan({ state: { lastCheck: '2027-08-05', members }, today: '2027-08-08' });
-  assert.deepEqual([keys(gap.toRemove), keys(gap.toWarn)], [[], ['1']]);
+  assert.deepEqual(keys(plan({ state: { members }, today: '2027-08-29' }).toRemove), []);
+  assert.deepEqual(keys(plan({ state: { members }, today: '2027-08-30' }).toRemove), ['1']);
 });
 
 test('reconhece a pessoa por numero ou LID', () => {
   const participants = [{ id: '1@lid', phoneNumber: '5511@s.whatsapp.net', admin: null }];
   const records = [{ senderJid: '5511@s.whatsapp.net', senderName: 'Ana', messageDate: '2027-03-20' }];
-  assert.equal(plan({ participants, records, today: '2027-04-01' }).toWarn.length, 0);
+  assert.equal(plan({ participants, records, today: '2027-04-01' }).toRemove.length, 0);
 });
 
 test('com COUNT_FROM recuado, ninguem sai antes de a regra valer', () => {
-  const rule = { countFrom: '2026-09-02', enforceFrom: '2027-01-01', days: 90, warningDays: 7 };
-  assert.equal(plan({ rule, today: '2026-12-24' }).toWarn.length, 0);
-  assert.equal(plan({ rule, today: '2026-12-25' }).toWarn[0].removeOn, '2027-01-01');
+  const rule = { countFrom: '2026-09-02', enforceFrom: '2027-01-01', days: 90 };
+  assert.deepEqual(keys(plan({ rule, today: '2026-12-31' }).toRemove), []);
+  assert.deepEqual(keys(plan({ rule, today: '2027-01-01' }).toRemove), ['1']);
 });
 
 test('ids que nao batem com o grupo travam tudo', async () => {
@@ -113,22 +102,26 @@ test('ids que nao batem com o grupo travam tudo', async () => {
   assert.equal(w.sent.length + w.removed.length, 0);
 });
 
-test('bot sem admin nao avisa nem remove', async () => {
+test('bot sem admin nao remove', async () => {
   const w = world({ participants: [person(99), TALKER, person(1)] });
   await assert.rejects(w.check('2027-04-01'), /nao e admin/);
-  assert.equal(w.sent.length, 0);
+  assert.equal(w.sent.length + w.removed.length, 0);
 });
 
 test('remocao recusada pelo WhatsApp nao e anunciada e e tentada no dia seguinte', async () => {
+  const failures = () => (fs.readFileSync(process.env.BOT_ACTIONS_FILE, 'utf-8').match(/NAO consegui/g) || []).length;
   const w = world({ participants: [BOT, TALKER, person(1)], refuse: true });
-  await w.run('2027-03-25', '2027-04-02');
-  assert.equal(w.sent.length, 1); // so o aviso
-  assert.match(fs.readFileSync(process.env.BOT_ACTIONS_FILE, 'utf-8'), /NAO consegui/);
+  await w.check('2027-04-01');
+  assert.equal(failures(), 1);
+  await w.check('2027-04-02');
+  assert.equal(failures(), 2);
+  assert.equal(w.sent.length, 0);
 });
 
 test('no maximo uma conferencia por dia', async () => {
   const w = world({ participants: [BOT, TALKER, person(1)] });
-  await w.check('2027-03-25');
-  await w.check('2027-03-25');
-  assert.equal(w.sent.length, 1);
+  await w.check('2027-04-01');
+  w.participants = [...w.participants, person(1)];
+  await w.check('2027-04-01');
+  assert.equal(w.removed.length, 1);
 });

@@ -537,6 +537,6 @@
  {
   "pr": 114,
   "titulo": "Regra dos 90 dias sem mensagem",
-  "resumo": "Quem passar 90 dias sem mandar mensagem no grupo é removido. A contagem começa em 01/01/2027, e o bot marca a pessoa 7 dias antes pra ela ter chance de ficar. Admins ficam de fora."
+  "resumo": "Quem passar 90 dias sem mandar mensagem no grupo é removido. A contagem começa em 01/01/2027. Admins ficam de fora."
  }
 ]
