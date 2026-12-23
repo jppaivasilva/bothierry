@@ -12,7 +12,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const logFile = (root) => path.join(root, 'backup_log.json');
 
-/** { days: { 'AAAA-MM-DD': { at, local, error, bytes, remote, remoteAt, remoteError, attempts, late } }, drive: { at, files } | null } */
+/** { days: { 'AAAA-MM-DD': { at, local, error, bytes, remote, remoteAt, remoteError, attempts, failures: [{ at, error }], late } }, drive: { at, files } | null } */
 export function loadBackupLog(root) {
   try {
     const data = JSON.parse(fs.readFileSync(logFile(root), 'utf-8'));
@@ -109,6 +109,7 @@ export function buildBackupDays({ log, local, drive, driveAt = null, remoteConfi
       at: e.at ?? file?.mtimeMs ?? null,
       attempts: e.attempts ?? null,
       late: Boolean(e.late),
+      failures: e.failures || [],
       error: driveState === 'ok' ? null : e.error || e.remoteError || null,
     });
   }

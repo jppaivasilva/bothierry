@@ -20,6 +20,10 @@ export const KEEP_REMOTE_DAYS = 15;
 // Copia pro Drive: cada tentativa tem 5 min (o arquivo tem ~23 MB). Em 10/12 e 18/12/2026 o rclone travou
 // ate estourar o tempo, mas os comandos seguintes funcionaram — por isso vale tentar de novo.
 const COPY_TIMEOUT_MS = 5 * 60 * 1000;
+// Sem isto o rclone espera 5 min parado (o mesmo limite acima) e morre sem dizer o motivo. Assim ele desiste de
+// uma conexao travada em 1 min, tenta de novo sozinho e, se nao der, termina antes do limite com o erro real.
+// As estatisticas a cada 30 s mostram, se o tempo acabar mesmo assim, se estava lento ou parado.
+const COPY_FLAGS = ['--contimeout', '15s', '--timeout', '1m', '--low-level-retries', '3', '--retries', '1', '--stats', '30s', '--stats-one-line', '--stats-log-level', 'NOTICE'];
 const RETRY_DELAYS_MS = [60 * 1000, 5 * 60 * 1000];
 const DAILY_FILE = /^bothierry-(\d{4}-\d{2}-\d{2})\.tar\.gz$/;
 
@@ -53,15 +57,31 @@ async function remoteList(exec, args, timeout = 2 * 60 * 1000) {
   }
 }
 
-const errorLine = (err) => (err.killed ? 'passou do tempo limite sem terminar' : String(err.message || err).split('\n')[0]);
+/**
+ * Motivo de uma falha em uma linha. A 1a linha da mensagem do Node e so "Command failed: rclone copy ...": o
+ * motivo de verdade esta no stderr. URLs perdem os parametros (no Drive, trazem a sessao do envio).
+ */
+export function errorLine(err) {
+  const lines = String(err.stderr || '')
+    .split('\n')
+    .map((l) => l.replace(/^\d{4}\/\d\d\/\d\d \d\d:\d\d:\d\d /, '').replace(/^(ERROR|NOTICE|INFO|CRITICAL)\s*:\s*/, '').replace(/(https?:\/\/[^\s"?]+)\?[^\s"]*/g, '$1').trim())
+    .filter((l) => l && !/^Config file .* not found/.test(l));
+  const isProgress = (l) => /%, .*ETA/.test(l);
+  const reason = lines.filter((l) => !isProgress(l)).pop();
+  const progress = lines.filter(isProgress).pop();
+  let text = reason || String(err.message || err).split('\n')[0];
+  if (err.killed) text = ['passou do tempo limite sem terminar', progress && `parou em ${progress}`, reason].filter(Boolean).join(' · ');
+  return text.slice(0, 300);
+}
 
 /** Roda fn ate dar certo (1 + delays.length vezes). Devolve o numero de tentativas; falhou em todas = lanca o ultimo erro. */
-async function withRetries(fn, delays) {
+async function withRetries(fn, delays, onError) {
   for (let attempt = 1; ; attempt++) {
     try {
       await fn();
       return attempt;
     } catch (err) {
+      onError(err);
       if (attempt > delays.length) throw Object.assign(err, { attempts: attempt });
       await new Promise((resolve) => setTimeout(resolve, delays[attempt - 1]));
     }
@@ -100,7 +120,7 @@ async function resendMissing({ root, rcloneRemote, today, exec }) {
   for (const [day, { bytes }] of listLocalBackups(root)) {
     if (day === today || remote[day] !== undefined) continue;
     try {
-      await exec('rclone', ['copy', path.join(root, 'backups', `bothierry-${day}.tar.gz`), rcloneRemote], { timeout: COPY_TIMEOUT_MS });
+      await exec('rclone', ['copy', path.join(root, 'backups', `bothierry-${day}.tar.gz`), rcloneRemote, ...COPY_FLAGS], { timeout: COPY_TIMEOUT_MS });
       remote[day] = bytes;
       out.enviados.push(day);
       recordBackupDay(root, day, { local: 'ok', bytes, remote: 'ok', remoteAt: Date.now(), remoteError: null, late: true });
@@ -137,10 +157,10 @@ export async function syncHistorico({ root, rcloneRemote, exec = run }) {
     }
     if (remoteSize === st.size) continue; // igual: nada a fazer
     try {
-      await exec('rclone', ['copyto', full, `${remoteDir}/${name}`], { timeout: 10 * 60 * 1000 });
+      await exec('rclone', ['copyto', full, `${remoteDir}/${name}`, ...COPY_FLAGS], { timeout: 10 * 60 * 1000 });
       out.enviados.push(name);
     } catch (err) {
-      out.erros.push(`${name}: ${String(err.message || err).split('\n')[0]}`);
+      out.erros.push(`${name}: ${errorLine(err)}`);
     }
   }
   return out;
@@ -151,7 +171,7 @@ export async function ensureMonthlySnapshot({ file, rcloneRemote, month, exec = 
   const name = `bothierry-${month}.tar.gz`;
   const listed = await remoteList(exec, ['lsf', '--files-only', `${rcloneRemote}/${MONTHLY_DIR}`]);
   if (listed.split('\n').map((l) => l.trim()).includes(name)) return 'ja_existia';
-  await exec('rclone', ['copyto', file, `${rcloneRemote}/${MONTHLY_DIR}/${name}`], { timeout: 10 * 60 * 1000 });
+  await exec('rclone', ['copyto', file, `${rcloneRemote}/${MONTHLY_DIR}/${name}`, ...COPY_FLAGS], { timeout: 10 * 60 * 1000 });
   return 'criado';
 }
 
@@ -188,18 +208,23 @@ export async function runBackup({ root = ROOT, rcloneRemote = process.env.BACKUP
   let monthly = null;
   let historico = null;
   let attempts = 0;
+  const failures = []; // uma por tentativa que falhou, mesmo que a seguinte tenha dado certo
   let resent = null;
   if (rcloneRemote) {
     // 1) backup diario completo + limpeza dos antigos. A limpeza olha SO o nivel de cima e SO os diarios:
     //    mensais/ e historico/ ficam intocados (nunca sao apagados).
     try {
-      attempts = await withRetries(() => exec('rclone', ['copy', file, rcloneRemote], { timeout: COPY_TIMEOUT_MS }), retryDelaysMs);
+      attempts = await withRetries(
+        () => exec('rclone', ['copy', file, rcloneRemote, ...COPY_FLAGS], { timeout: COPY_TIMEOUT_MS }),
+        retryDelaysMs,
+        (err) => failures.push({ at: Date.now(), error: errorLine(err) }),
+      );
       remote = true;
     } catch (err) {
       attempts = err.attempts;
       remoteError = errorLine(err);
     }
-    recordBackupDay(root, stamp, { remote: remote ? 'ok' : 'erro', remoteAt: Date.now(), remoteError, attempts });
+    recordBackupDay(root, stamp, { remote: remote ? 'ok' : 'erro', remoteAt: Date.now(), remoteError, attempts, failures });
     // Limpeza so depois de uma copia boa: com o Drive falhando, os antigos ficam.
     let cleanupError = null;
     if (remote) {
@@ -220,16 +245,16 @@ export async function runBackup({ root = ROOT, rcloneRemote = process.env.BACKUP
     try {
       monthly = await ensureMonthlySnapshot({ file, rcloneRemote, month: stamp.slice(0, 7), exec });
     } catch (err) {
-      monthly = `erro: ${String(err.message || err).split('\n')[0]}`;
+      monthly = `erro: ${errorLine(err)}`;
     }
     // 3) historico de mensagens (archive/), incremental e permanente.
     try {
       historico = await syncHistorico({ root, rcloneRemote, exec });
     } catch (err) {
-      historico = { enviados: [], alertas: [], erros: [String(err.message || err).split('\n')[0]] };
+      historico = { enviados: [], alertas: [], erros: [errorLine(err)] };
     }
   }
-  return { file, bytes, remote, remoteError, paths: present.length, monthly, historico, attempts, resent };
+  return { file, bytes, remote, remoteError, paths: present.length, monthly, historico, attempts, failures, resent };
 }
 
 // Lista do Drive pro painel: consulta na hora, com cache curto pra nao chamar o rclone a cada clique.

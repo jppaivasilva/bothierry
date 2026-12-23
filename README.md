@@ -531,7 +531,7 @@ rclone size gdrive:bothierry-backups     # tamanho total
 pm2 logs Bothierry --lines 300 --nostream | grep -i backup   # linhas "💾 Backup: ..." do cron das 03h40
 ```
 
-A aba **Backup** do painel *(só root)* mostra dia a dia o que está na VM e no Drive. O resultado de cada noite fica em `backup_log.json` (só na VM). Se a cópia falhar, o bot **tenta mais duas vezes** (1 e 5 minutos depois) e, na noite seguinte, **reenvia os dias que ainda estão na VM e faltam no Drive**.
+A aba **Backup** do painel *(só root)* mostra dia a dia o que está na VM e no Drive. O resultado de cada noite fica em `backup_log.json` (só na VM). Se a cópia falhar, o bot **tenta mais duas vezes** (1 e 5 minutos depois) e, na noite seguinte, **reenvia os dias que ainda estão na VM e faltam no Drive**. O motivo de cada tentativa que falhou (a mensagem do próprio `rclone`) aparece na linha do dia e no log.
 
 A aba **Sistema** mostra a última execução do cron `backup`, e erros (Drive fora do ar, arquivo de histórico menor que o do Drive) aparecem em *Erros recentes*. Se `remoteError` vier preenchido, a cópia local foi feita mas o envio ao Drive falhou.
 

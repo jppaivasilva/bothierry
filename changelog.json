@@ -528,5 +528,10 @@
   "pr": 112,
   "titulo": "Aba Backup no painel",
   "resumo": "Nova aba (só pro root) que mostra, dia a dia, se o backup foi feito na VM e se chegou ao Google Drive. Se a cópia pro Drive falhar, o bot tenta mais duas vezes na mesma noite, e o que ainda faltar é reenviado na noite seguinte."
+ },
+ {
+  "pr": 113,
+  "titulo": "Backup: motivo da falha no painel",
+  "resumo": "Quando o envio pro Google Drive falhar, a aba Backup mostra o motivo de cada tentativa. E uma conexão travada é abandonada em 1 minuto, em vez de segurar o envio até o limite."
  }
 ]

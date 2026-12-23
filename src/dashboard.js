@@ -2033,7 +2033,9 @@ async function loadBackup() {
         '<span class="bk-tag bk-' + d.status + '">' + BK_STATUS[d.status] + '</span>' +
         '<div class="bk-place">VM: ' + (waiting && d.vm === 'nao_tem' ? 'roda às 03h40' : BK_VM[d.vm]) + (d.vm === 'guardado' && d.bytes ? ' · ' + bkMb(d.bytes) : '') + '</div>' +
         '<div class="bk-place">Drive: ' + (waiting ? 'aguardando' : BK_DRIVE[d.drive]) + extra + '</div>' +
-        (d.error ? '<div class="bk-err">' + escapeHtml(d.error) + '</div>' : '') + '</div>';
+        (d.failures.length
+          ? '<div class="bk-err">' + d.failures.map((f, i) => (i + 1) + 'ª tentativa falhou às ' + fmtTime(f.at).slice(-8, -3) + ': ' + escapeHtml(f.error)).join('<br/>') + '</div>'
+          : d.error ? '<div class="bk-err">' + escapeHtml(d.error) + '</div>' : '') + '</div>';
     }).join('') : '<div class="ver-desc">Nenhum backup ainda.</div>';
   } catch (err) {
     sub.textContent = 'Não consegui carregar os backups.';
