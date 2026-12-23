@@ -23,6 +23,7 @@ async function runTask(task) {
 import { checkYearEndLunch } from './yearEndLunchFlow.js';
 import { sendLightBillReminder } from './lightBillFlow.js';
 import { checkAppleUpdates } from './appleUpdatesFlow.js';
+import { checkInactivity } from './inactivityFlow.js';
 import { LIGHT_BILL_FIRST_DAY, LIGHT_BILL_HOUR } from '../lightBill.js';
 import { runBackup } from '../backup.js';
 import { syncAvatars } from '../avatars.js';
@@ -235,6 +236,16 @@ cron.schedule(
   '* * * * *',
   () => {
     if (botState.sock) checkAppleUpdates(botState.sock).catch((err) => console.error('Erro ao conferir atualizacoes da Apple (cron):', err));
+  },
+  CRON_OPTIONS
+);
+
+// Regra dos 90 dias sem mensagem: uma conferencia por dia, as 11h. As horas seguintes so servem de nova
+// tentativa se o bot estava desconectado ou algo falhou (conferencia ja feita no dia nao se repete).
+cron.schedule(
+  '0 11-20 * * *',
+  () => {
+    if (botState.sock) checkInactivity(botState.sock).catch((err) => console.error('Erro na regra dos 90 dias sem mensagem (cron):', err));
   },
   CRON_OPTIONS
 );

@@ -533,5 +533,10 @@
   "pr": 113,
   "titulo": "Backup: motivo da falha no painel",
   "resumo": "Quando o envio pro Google Drive falhar, a aba Backup mostra o motivo de cada tentativa. E uma conexão travada é abandonada em 1 minuto, em vez de segurar o envio até o limite."
+ },
+ {
+  "pr": 114,
+  "titulo": "Regra dos 90 dias sem mensagem",
+  "resumo": "Quem passar 90 dias sem mandar mensagem no grupo é removido. A contagem começa em 01/01/2027, e o bot marca a pessoa 7 dias antes pra ela ter chance de ficar. Admins ficam de fora."
  }
 ]

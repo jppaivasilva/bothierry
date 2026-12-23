@@ -73,7 +73,7 @@ export const BOT_LOG_TOOLS = [
     function: {
       name: 'acoes_do_bot',
       description:
-        'Consulta o diario do que VOCE (o bot) fez e do que aconteceu na administracao do grupo: avisos e expulsoes por insulto (com o que a pessoa disse), regras avisadas, quem entrou, saiu ou foi removido, mudancas do grupo. Use SEMPRE que perguntarem "por que fulano saiu/foi removido/tomou aviso?", "o que voce fez?", "quem foi expulso?" etc.',
+        'Consulta o diario do que VOCE (o bot) fez e do que aconteceu na administracao do grupo: avisos e expulsoes por insulto (com o que a pessoa disse), avisos e remocoes por 90 dias sem mandar mensagem, regras avisadas, quem entrou, saiu ou foi removido, mudancas do grupo. Use SEMPRE que perguntarem "por que fulano saiu/foi removido/tomou aviso?", "o que voce fez?", "quem foi expulso?" etc.',
       parameters: {
         type: 'object',
         properties: {
