@@ -46,15 +46,13 @@ function world({ participants, records = [], refuse = false }) {
 const BOT = person(99, { admin: 'admin' });
 const TALKER = person(50);
 
-test('silencio de antes de 01/01/2027 nao conta: remocao em 01/04, sem aviso antes', async () => {
+test('silencio de antes de 01/01/2027 nao conta: remocao em 01/04, sem postar nada no grupo', async () => {
   const w = world({ participants: [BOT, TALKER, person(1), person(2)], records: [msg(1, '2026-09-05')] });
   await w.run('2026-12-24', '2027-03-31');
   assert.equal(w.sent.length + w.removed.length, 0);
   await w.check('2027-04-01');
   assert.deepEqual(w.removed.map((r) => r.jid), ['1@lid', '2@lid']);
-  assert.equal(w.sent.length, 1);
-  assert.match(w.sent[0].text, /Pessoa 1 e @2 foram removidos/);
-  assert.deepEqual(w.sent[0].mentions, ['2@lid']);
+  assert.equal(w.sent.length, 0);
 });
 
 test('uma mensagem recomeca os 90 dias', async () => {
@@ -108,7 +106,7 @@ test('bot sem admin nao remove', async () => {
   assert.equal(w.sent.length + w.removed.length, 0);
 });
 
-test('remocao recusada pelo WhatsApp nao e anunciada e e tentada no dia seguinte', async () => {
+test('remocao recusada pelo WhatsApp e tentada no dia seguinte', async () => {
   const failures = () => (fs.readFileSync(process.env.BOT_ACTIONS_FILE, 'utf-8').match(/NAO consegui/g) || []).length;
   const w = world({ participants: [BOT, TALKER, person(1)], refuse: true });
   await w.check('2027-04-01');

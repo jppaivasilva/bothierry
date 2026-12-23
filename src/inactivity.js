@@ -1,5 +1,5 @@
 // Regra dos 90 dias: quem passa 90 dias sem mandar mensagem no grupo e removido.
-// Aqui fica so a conta (quem remover); o envio esta em bot/inactivityFlow.js.
+// Aqui fica so a conta (quem remover); a remocao esta em bot/inactivityFlow.js.
 
 // A contagem comeca aqui: silencio de antes desta data nao conta pra ninguem.
 // Pra valer tambem o silencio anterior, basta recuar COUNT_FROM (o historico do bot comeca em 2026-09-02);
@@ -56,9 +56,4 @@ export function planInactivity({ participants, last, state, today, botIds = [], 
     if (today >= deadline) toRemove.push({ jid: p.id, key, name: lastMessage?.name || null, lastDate: lastMessage?.date || null });
   }
   return { toRemove, members };
-}
-
-export function buildRemovalText(names) {
-  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0];
-  return `👋 ${list} ${names.length > 1 ? 'foram removidos' : 'foi removido(a)'} do grupo: ${INACTIVITY_DAYS} dias sem mandar mensagem.`;
 }

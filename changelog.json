@@ -538,5 +538,10 @@
   "pr": 114,
   "titulo": "Regra dos 90 dias sem mensagem",
   "resumo": "Quem passar 90 dias sem mandar mensagem no grupo é removido. A contagem começa em 01/01/2027. Admins ficam de fora."
+ },
+ {
+  "pr": 115,
+  "titulo": "Regra dos 90 dias em silêncio",
+  "resumo": "O bot remove quem passou 90 dias sem mandar mensagem e não posta nada no grupo. No painel, a tarefa só aparece pro root."
  }
 ]
