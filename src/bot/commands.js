@@ -2,7 +2,6 @@
 
 import { commandRanking, commandPainel, commandResumo, commandTranscrever, commandFigurinha, commandRenomearGrupo, commandFotoGrupo, commandMegasena, commandPoliciaFederal, commandOtario, commandRegras, commandRegulamento } from './basicCommands.js';
 import { commandWrapped, commandTestarNoticias, commandTestarEstreia, commandTestarNuvem } from './specialMessages.js';
-import { commandTestarLuz } from './lightBillFlow.js';
 import { commandTestarApple } from './appleUpdatesFlow.js';
 import { commandAniversariantes, commandTestarAniversario } from './birthdayFlow.js';
 import { commandEventos, commandAddEvento, commandVou, commandNaoVou } from './eventCommands.js';
@@ -116,7 +115,6 @@ export const commands = {
   testarnoticias: commandTestarNoticias,
   testarestreia: commandTestarEstreia,
   testarnuvem: commandTestarNuvem,
-  testarluz: commandTestarLuz,
   testarapple: commandTestarApple,
   resumosemanal: commandResumoSemanal,
   testaraniversario: commandTestarAniversario,

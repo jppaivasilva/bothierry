@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { ROOT, sentByBot, findMainGroupJid } from './shared.js';
 import { recordCronRun } from '../metrics.js';
-import { normalizeTargetJid } from '../lightBill.js';
+import { normalizeTargetJid } from '../targetJid.js';
 import { APPLE_FEED_URL, parseReleases, pickNew, latestReleases, buildUpdatesText } from '../appleUpdates.js';
 
 const STATE_FILE = path.join(ROOT, 'apple_updates_state.json');

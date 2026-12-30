@@ -1392,7 +1392,6 @@ async function refresh() {
     ranking_semanal: 'Ranking semanal',
     resumo_semanal: 'Resumo semanal (domingo 21h)',
     inatividade: 'Regra dos 90 dias sem mensagem (11h)',
-    conta_de_luz: 'Lembrete da conta de luz do Daniel (dias 27 a 31, 10h)',
     noticias_games: 'Notícia de games (12h e 19h)',
     atualizacoes_apple: 'Atualizações da Apple (confere a cada minuto; aqui, a última mudança)',
     backup: 'Backup dos dados (03h40)',

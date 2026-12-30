@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { getBrasiliaNow, sentByBot, findMainGroupJid } from './shared.js';
 import { findSenderJidByName } from '../db.js';
-import { normalizeTargetJid } from '../lightBill.js';
+import { normalizeTargetJid } from '../targetJid.js';
 import { PARTICIPANTS, dueSends, parseJidOverrides, buildInviteCaption, buildReminderText } from '../yearEndLunch.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
