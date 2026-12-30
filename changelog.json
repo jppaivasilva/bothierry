@@ -543,5 +543,10 @@
   "pr": 115,
   "titulo": "Regra dos 90 dias em silêncio",
   "resumo": "O bot remove quem passou 90 dias sem mandar mensagem e não posta nada no grupo. No painel, a tarefa só aparece pro root."
+ },
+ {
+  "pr": 116,
+  "titulo": "Remove o lembrete da conta de luz",
+  "resumo": "O lembrete mensal da conta de luz do Daniel (cartão no grupo e cobrança no privado, dias 27 a 31) e o !testarluz saíram do bot. A variável LIGHT_BILL_JID do .env deixou de ser usada."
  }
 ]

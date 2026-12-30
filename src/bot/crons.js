@@ -21,10 +21,8 @@ async function runTask(task) {
   return answerDataQuestion(client, task.groupJid, '', { asker: task.nome, askerJid: task.jid, task });
 }
 import { checkYearEndLunch } from './yearEndLunchFlow.js';
-import { sendLightBillReminder } from './lightBillFlow.js';
 import { checkAppleUpdates } from './appleUpdatesFlow.js';
 import { checkInactivity } from './inactivityFlow.js';
-import { LIGHT_BILL_FIRST_DAY, LIGHT_BILL_HOUR } from '../lightBill.js';
 import { runBackup } from '../backup.js';
 import { syncAvatars } from '../avatars.js';
 import { catchUpDiary, previousDates } from '../groupDiary.js';
@@ -147,17 +145,6 @@ cron.schedule(
   () => {
     recordCronRun('estreia_gtavi');
     if (botState.sock) checkAndSendPremiere(botState.sock).catch((err) => console.error('Erro ao enviar o cartao da estreia (cron):', err));
-  },
-  CRON_OPTIONS
-);
-
-// Lembrete da conta de luz do Daniel: 10h de todo dia 27 ate o fim do mes
-// (em mes de 30 dias o "31" simplesmente nao acontece; em fevereiro, 27 e 28).
-cron.schedule(
-  `0 ${LIGHT_BILL_HOUR} ${LIGHT_BILL_FIRST_DAY}-31 * *`,
-  () => {
-    recordCronRun('conta_de_luz');
-    if (botState.sock) sendLightBillReminder(botState.sock).catch((err) => console.error('Erro ao mandar o lembrete da conta de luz (cron):', err));
   },
   CRON_OPTIONS
 );
